@@ -1,0 +1,15 @@
+---
+description: go-logging 库修改约定（叶子日志库，影响面最大）
+globs:
+  - "go-logging/**/*"
+---
+
+# go-logging
+
+事实源 [CLAUDE.md](../../CLAUDE.md)；通用规范 [docs/GO_LIBS.md](../../../docs/GO_LIBS.md)；Tier-1 摘要 [go-opensource-libs.mdc](../../../.cursor/rules/go-opensource-libs.mdc)。
+
+- 叶子库，禁 import 其他 go-*；被 go-httplib / go-app-kit / demo-* 依赖，改前先查调用方。
+- 约束：无 viper、不读环境变量、无 `log.Fatal`；`SetupFromConfig` 为唯一进程级例外（退出须 `Close` 排空）；脱敏默认开启。
+- API 入口：`SetupFromConfig` / `New` / `NewV` / `NewLogger` / `NewContext` / `NewDefaultRedactor`。
+- 变更流程：doc.go 同步约束 → example_test.go 更新 Example → CHANGELOG.md → 提醒人打 tag；不碰应用侧 go.mod、不加 replace。
+- 测试：`go test ./...`；覆盖异步队列满/关闭排空/掩码/滚动；导出标识符英文 godoc。
