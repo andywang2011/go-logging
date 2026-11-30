@@ -13,4 +13,7 @@
 //   - AES masking was removed; Config.AESKey must be empty (SetupFromConfig returns ErrAESKeyUnsupported otherwise).
 //     Config.AESFields / AESDisabled keep their names for compatibility but only control "***" masking.
 //   - DefaultRedactor.RedactJSONBody replaces non-JSON bodies with "[non-json body omitted]".
+//   - Preferred slog APIs: DefaultSlog / SlogFromContext / NewSlogHandler bridge into SetupFromConfig
+//     (UTC timestamps, context request_id/trace_id/span_id, DefaultSensitiveFields redaction).
+//     Legacy Logger (Info/Warn/Error/New/SetRequestID/FromContext) remains fully supported.
 package logging

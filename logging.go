@@ -67,6 +67,10 @@ type LogItem struct {
 	Level level `json:"level"`
 	// RequestID is the correlation id.
 	RequestID string `json:"request_id"`
+	// TraceID is the distributed trace id (slog path / context helpers).
+	TraceID string `json:"trace_id,omitempty"`
+	// SpanID is the distributed span id (slog path / context helpers).
+	SpanID string `json:"span_id,omitempty"`
 	// V1 is the first optional business dimension.
 	V1 string `json:"v1"`
 	// V2 is the second optional business dimension.
@@ -124,11 +128,26 @@ func configureCrypto(cfg Config) error {
 		return ErrAESKeyUnsupported
 	}
 
+	// Always apply DefaultSensitiveFields so empty AESFields still redacts PII.
+	seen := make(map[string]struct{}, len(DefaultSensitiveFields)+len(cfg.AESFields))
+	for _, f := range DefaultSensitiveFields {
+		lf := strings.ToLower(f)
+		if _, ok := seen[lf]; ok {
+			continue
+		}
+		seen[lf] = struct{}{}
+		maskFieldNames = append(maskFieldNames, lf)
+	}
 	for _, f := range cfg.AESFields {
 		if !validMaskFieldName.MatchString(f) {
 			return fmt.Errorf("invalid mask field name: %s", f)
 		}
-		maskFieldNames = append(maskFieldNames, strings.ToLower(f))
+		lf := strings.ToLower(f)
+		if _, ok := seen[lf]; ok {
+			continue
+		}
+		seen[lf] = struct{}{}
+		maskFieldNames = append(maskFieldNames, lf)
 	}
 	return nil
 }
@@ -200,7 +219,7 @@ func (l *Logger) stash(lev level, msg string, req, resp any, opts ...AttrOption)
 		Message:    msg,
 		Request:    convert(req),
 		Response:   convert(resp),
-		CreateTime: time.Now().Format(timeFormat),
+		CreateTime: time.Now().UTC().Format(timeFormat),
 	}
 	if logs.V2 == "" {
 		if file, line, ok := getFilterCallers(); ok {

@@ -1,0 +1,210 @@
+package logging
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"time"
+)
+
+// bridgeHandler is a slog.Handler that converts records into LogItem and writes
+// through the existing SetupFromConfig pipeline (async queue / encodeSink).
+type bridgeHandler struct {
+	mu     sync.Mutex
+	level  slog.Level
+	attrs  []slog.Attr
+	groups []string
+}
+
+// NewSlogHandler returns a slog.Handler that bridges into the package Core.
+// Prefer slog APIs built on this handler for new code; the Logger facade remains supported.
+func NewSlogHandler() slog.Handler {
+	return newBridgeHandler(slog.LevelInfo)
+}
+
+func newBridgeHandler(min slog.Level) *bridgeHandler {
+	return &bridgeHandler{level: min}
+}
+
+// Enabled reports whether a record at the given level should be handled.
+func (h *bridgeHandler) Enabled(_ context.Context, level slog.Level) bool {
+	return level >= h.level
+}
+
+// Handle converts the record into a LogItem and writes via the configured Core.
+func (h *bridgeHandler) Handle(ctx context.Context, r slog.Record) error {
+	h.mu.Lock()
+	baseAttrs := append([]slog.Attr(nil), h.attrs...)
+	groups := append([]string(nil), h.groups...)
+	h.mu.Unlock()
+
+	attrs := make(map[string]any, len(baseAttrs)+r.NumAttrs()+3)
+	for _, a := range baseAttrs {
+		appendAttr(attrs, groups, a)
+	}
+	r.Attrs(func(a slog.Attr) bool {
+		appendAttr(attrs, groups, a)
+		return true
+	})
+
+	requestID := RequestIDFromContext(ctx)
+	traceID := TraceIDFromContext(ctx)
+	spanID := SpanIDFromContext(ctx)
+
+	// Fall back to legacy Logger dimensions stored via NewContext / Attach / GetContext.
+	legacy := FromContext(ctx)
+	if requestID == "" {
+		requestID = legacy.RequestID
+	}
+
+	if requestID != "" {
+		if _, ok := attrs["request_id"]; !ok {
+			attrs["request_id"] = requestID
+		}
+	}
+	if traceID != "" {
+		if _, ok := attrs["trace_id"]; !ok {
+			attrs["trace_id"] = traceID
+		}
+	}
+	if spanID != "" {
+		if _, ok := attrs["span_id"]; !ok {
+			attrs["span_id"] = spanID
+		}
+	}
+
+	redactor := NewDefaultRedactor()
+	attrs = redactor.RedactMap(attrs)
+
+	ts := r.Time
+	if ts.IsZero() {
+		ts = time.Now()
+	}
+	ts = ts.UTC()
+
+	item := &LogItem{
+		Level:      slogLevelToLevel(r.Level),
+		RequestID:  requestID,
+		TraceID:    traceID,
+		SpanID:     spanID,
+		V1:         legacy.V1,
+		V2:         legacy.V2,
+		V3:         legacy.V3,
+		Message:    r.Message,
+		Request:    attrs,
+		CreateTime: ts.Format(timeFormat),
+	}
+
+	cryptoMu.RLock()
+	encrypt := !aesDisabled
+	cryptoMu.RUnlock()
+	writeLog(item, encrypt)
+	return nil
+}
+
+// WithAttrs returns a handler that includes the given attributes on every record.
+func (h *bridgeHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	cp := &bridgeHandler{
+		level:  h.level,
+		attrs:  append(append([]slog.Attr(nil), h.attrs...), attrs...),
+		groups: append([]string(nil), h.groups...),
+	}
+	return cp
+}
+
+// WithGroup returns a handler that nests subsequent attributes under name.
+func (h *bridgeHandler) WithGroup(name string) slog.Handler {
+	if name == "" {
+		return h
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return &bridgeHandler{
+		level:  h.level,
+		attrs:  append([]slog.Attr(nil), h.attrs...),
+		groups: append(append([]string(nil), h.groups...), name),
+	}
+}
+
+func appendAttr(dst map[string]any, groups []string, a slog.Attr) {
+	a.Value = a.Value.Resolve()
+	if a.Equal(slog.Attr{}) {
+		return
+	}
+	key := a.Key
+	if len(groups) > 0 {
+		prefix := ""
+		for _, g := range groups {
+			if prefix == "" {
+				prefix = g
+			} else {
+				prefix = prefix + "." + g
+			}
+		}
+		key = prefix + "." + key
+	}
+	if a.Value.Kind() == slog.KindGroup {
+		subgroup := a.Value.Group()
+		nextGroups := groups
+		if a.Key != "" {
+			nextGroups = append(append([]string(nil), groups...), a.Key)
+		}
+		for _, ga := range subgroup {
+			appendAttr(dst, nextGroups, ga)
+		}
+		return
+	}
+	dst[key] = slogValueToAny(a.Value)
+}
+
+func slogValueToAny(v slog.Value) any {
+	switch v.Kind() {
+	case slog.KindString:
+		return v.String()
+	case slog.KindInt64:
+		return v.Int64()
+	case slog.KindUint64:
+		return v.Uint64()
+	case slog.KindFloat64:
+		return v.Float64()
+	case slog.KindBool:
+		return v.Bool()
+	case slog.KindDuration:
+		return v.Duration().String()
+	case slog.KindTime:
+		return v.Time().UTC().Format(time.RFC3339Nano)
+	case slog.KindGroup:
+		m := make(map[string]any, len(v.Group()))
+		for _, a := range v.Group() {
+			m[a.Key] = slogValueToAny(a.Value.Resolve())
+		}
+		return m
+	case slog.KindAny:
+		anyVal := v.Any()
+		switch t := anyVal.(type) {
+		case error:
+			return t.Error()
+		case map[string]any:
+			return t
+		default:
+			return t
+		}
+	default:
+		return v.String()
+	}
+}
+
+func slogLevelToLevel(l slog.Level) level {
+	switch {
+	case l >= slog.LevelError+4:
+		return FatalLevel
+	case l >= slog.LevelError:
+		return ErrorLevel
+	case l >= slog.LevelWarn:
+		return WarnLevel
+	default:
+		return InfoLevel
+	}
+}

@@ -14,6 +14,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-11-30
+
+
+### Added
+
+- Preferred slog APIs: `DefaultSlog`, `SlogFromContext`, `ContextWithLogger`, and `NewSlogHandler` bridge into the existing `SetupFromConfig` pipeline (async queue / encodeSink).
+- Context helpers `SetRequestID` / `SetTraceID` / `SetSpanID` (plus `RequestIDFromContext` / `TraceIDFromContext` / `SpanIDFromContext`) for correlation IDs on the slog path.
+- `LogItem.TraceID` / `LogItem.SpanID` optional JSON fields (`trace_id` / `span_id`).
+
+### Security
+
+- `SetupFromConfig` always applies `DefaultSensitiveFields` for request/response masking; `AESFields` only adds extra keys.
+- slog handler always applies `DefaultSensitiveFields` redaction on record attributes/maps.
+
+### Changed
+
+- Log `CreateTime` is formatted in UTC (including the slog bridge path).
+- Prefer slog APIs for new code; legacy `Logger` facade (`Info` / `Warn` / `Error` / `New` / `SetRequestID` / `FromContext`) remains supported.
+
+
 ## [0.2.0] - 2026-11-07
 
 ### Breaking
