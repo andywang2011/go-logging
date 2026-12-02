@@ -14,6 +14,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- Verification codes no longer reach logs (S-047). `DefaultRedactor` and the log-item masker now redact the whole JSON keys `otp`, `verify_code`, `sms_code`, `captcha` (any value type) and `code` (string values only; numeric status codes such as `{"code":40001}` are kept). `api_key` / `apikey` are added to the substring list. Do not add `code` to `DefaultSensitiveFields`.
+
+### Added
+
+- `DefaultSensitiveExactFields`, `DefaultSensitiveStringFields`, `DefaultRedactor.ExactFields` / `StringFields`, and `DefaultRedactor.RedactQuery(url.Values)`.
+
+### Known gaps
+
+- `LogItem.Message` and `V1`-`V3` are still not scanned for secrets; callers must not put secrets in them.
+
 ## [0.3.2] - 2026-11-30
 
 

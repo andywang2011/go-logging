@@ -27,7 +27,7 @@ func maskValue(v any) any {
 	case map[string]string:
 		out := make(map[string]string, len(val))
 		for k, s := range val {
-			if fieldMatches(k) {
+			if fieldMatches(k) || exactFieldMatches(k, s) {
 				out[k] = maskString(s)
 			} else {
 				out[k] = s
@@ -57,7 +57,7 @@ func maskValue(v any) any {
 func maskMapStringAny(m map[string]any) map[string]any {
 	out := make(map[string]any, len(m))
 	for k, val := range m {
-		if fieldMatches(k) {
+		if fieldMatches(k) || exactFieldMatches(k, val) {
 			out[k] = maskScalar(val)
 		} else {
 			out[k] = maskValue(val)
@@ -71,7 +71,7 @@ func maskReflectMap(rv reflect.Value) map[string]any {
 	for _, key := range rv.MapKeys() {
 		ks := key.String()
 		val := rv.MapIndex(key).Interface()
-		if fieldMatches(ks) {
+		if fieldMatches(ks) || exactFieldMatches(ks, val) {
 			out[ks] = maskScalar(val)
 		} else {
 			out[ks] = maskValue(val)
@@ -105,6 +105,13 @@ func maskString(s string) string {
 		return ""
 	}
 	return "***"
+}
+
+// exactFieldMatches applies the whole-key rules (DefaultSensitiveExactFields,
+// DefaultSensitiveStringFields) so verification codes are masked while numeric
+// status codes are kept.
+func exactFieldMatches(key string, value any) bool {
+	return exactKeySensitive(key, value, DefaultSensitiveExactFields, DefaultSensitiveStringFields)
 }
 
 func fieldMatches(key string) bool {

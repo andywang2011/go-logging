@@ -3,6 +3,7 @@ package logging
 import (
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -48,14 +49,41 @@ var DefaultSensitiveFields = []string{
 	"address",
 	"totp_secret",
 	"recovery_code",
+	"api_key",
+	"apikey",
+}
+
+// DefaultSensitiveExactFields are matched case-insensitively against the whole
+// JSON key (not as a substring) and redacted for every value type. They carry
+// one-time verification material that would let a log reader sign in.
+var DefaultSensitiveExactFields = []string{
+	"otp",
+	"verify_code",
+	"sms_code",
+	"captcha",
+}
+
+// DefaultSensitiveStringFields are matched case-insensitively against the whole
+// JSON key and redacted only when the value is a string. A numeric value under
+// the same key (for example the envelope status code {"code":40001}) is kept.
+// Do not add "code" to DefaultSensitiveFields: substring matching would also
+// mask numeric status codes.
+var DefaultSensitiveStringFields = []string{
+	"code",
 }
 
 const redactedPlaceholder = "***"
 
 // DefaultRedactor implements Redactor with configurable header and field name lists.
 type DefaultRedactor struct {
+	// Headers are header names (case-insensitive prefix match) redacted in RedactHeaders.
 	Headers []string
-	Fields  []string
+	// Fields are JSON keys matched as case-insensitive substrings; any value type is redacted.
+	Fields []string
+	// ExactFields are JSON keys matched as a whole (case-insensitive); any value type is redacted.
+	ExactFields []string
+	// StringFields are JSON keys matched as a whole (case-insensitive); only string values are redacted.
+	StringFields []string
 }
 
 // NewDefaultRedactor returns a Redactor with DefaultSensitiveHeaders and DefaultSensitiveFields.
@@ -63,6 +91,9 @@ func NewDefaultRedactor() *DefaultRedactor {
 	return &DefaultRedactor{
 		Headers: append([]string(nil), DefaultSensitiveHeaders...),
 		Fields:  append([]string(nil), DefaultSensitiveFields...),
+
+		ExactFields:  append([]string(nil), DefaultSensitiveExactFields...),
+		StringFields: append([]string(nil), DefaultSensitiveStringFields...),
 	}
 }
 
@@ -143,12 +174,66 @@ func (r *DefaultRedactor) fieldSensitive(key string) bool {
 	return false
 }
 
+// keySensitive reports whether the value stored under key must be redacted.
+func (r *DefaultRedactor) keySensitive(key string, value any) bool {
+	if r.fieldSensitive(key) {
+		return true
+	}
+	return exactKeySensitive(key, value, r.ExactFields, r.StringFields)
+}
+
+// exactKeySensitive applies the whole-key rules: exact matches always redact,
+// string-only matches redact when value is a string, []byte or []string.
+func exactKeySensitive(key string, value any, exact, stringOnly []string) bool {
+	for _, f := range exact {
+		if f != "" && strings.EqualFold(key, f) {
+			return true
+		}
+	}
+	if !isStringValue(value) {
+		return false
+	}
+	for _, f := range stringOnly {
+		if f != "" && strings.EqualFold(key, f) {
+			return true
+		}
+	}
+	return false
+}
+
+func isStringValue(v any) bool {
+	switch v.(type) {
+	case string, []byte, []string:
+		return true
+	default:
+		return false
+	}
+}
+
+// RedactQuery returns a copy of q with sensitive parameters replaced by ***.
+// Query values are always strings, so string-only keys such as "code" are
+// redacted too. The input is not modified; a nil query stays nil.
+func (r *DefaultRedactor) RedactQuery(q url.Values) url.Values {
+	if q == nil {
+		return nil
+	}
+	out := make(url.Values, len(q))
+	for k, vs := range q {
+		if r.keySensitive(k, "") {
+			out[k] = []string{redactedPlaceholder}
+			continue
+		}
+		out[k] = append([]string(nil), vs...)
+	}
+	return out
+}
+
 func (r *DefaultRedactor) redactValue(v any) any {
 	switch val := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(val))
 		for k, child := range val {
-			if r.fieldSensitive(k) {
+			if r.keySensitive(k, child) {
 				out[k] = redactedPlaceholder
 			} else {
 				out[k] = r.redactValue(child)
