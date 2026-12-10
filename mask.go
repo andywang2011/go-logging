@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-// maskLogItem applies field-level masking to request/response before JSON encoding.
+// maskLogItem applies field-level masking to request/response, and key=value
+// masking to the free-text fields, before JSON encoding.
 // Matched string values are always replaced with "***" (AES masking was removed).
 func maskLogItem(item *LogItem) {
 	cryptoMu.RLock()
@@ -17,6 +18,10 @@ func maskLogItem(item *LogItem) {
 	}
 	item.Request = maskValue(item.Request)
 	item.Response = maskValue(item.Response)
+	item.Message = maskText(item.Message)
+	item.V1 = maskText(item.V1)
+	item.V2 = maskText(item.V2)
+	item.V3 = maskText(item.V3)
 }
 
 func maskValue(v any) any {

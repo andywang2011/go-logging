@@ -48,6 +48,25 @@ func TestRecheckS044_StructPayloadsAreMasked(t *testing.T) {
 	}
 }
 
+// S-047 item 4: "sensitiveKey=value" inside Message and V1-V3.
+func TestRecheckS047_MessageAndDimensionsAreScanned(t *testing.T) {
+	out := recheckLog(t, func() {
+		NewV("password=hunter2", `{"otp":"246810"}`, "GET /cb?code=AUTHCODE&state=s1").
+			Info("login client_secret: SUPERSECRET sms_code=998877 Authorization: Bearer abc.def.ghi", nil, nil)
+	})
+	for _, bad := range []string{"hunter2", "246810", "AUTHCODE", "SUPERSECRET", "998877", "abc.def.ghi"} {
+		if strings.Contains(out, bad) {
+			t.Errorf("%q reached the log: %s", bad, out)
+		}
+	}
+	out = recheckLog(t, func() {
+		New().Info("status code: 500 error code=40001 ping: ok mapping=users state=s1", nil, nil)
+	})
+	if !strings.Contains(out, "status code: 500 error code=40001 ping: ok mapping=users state=s1") {
+		t.Errorf("ordinary message was rewritten: %s", out)
+	}
+}
+
 func TestRecheckS044_NumericStatusCodeInStructIsKept(t *testing.T) {
 	out := recheckLog(t, func() {
 		New().Info("resp", nil, struct {
