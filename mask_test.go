@@ -53,9 +53,9 @@ func TestAsyncBlockWhenFull(t *testing.T) {
 	a := newAsyncCore(sink, 2, false)
 	done := make(chan struct{})
 	go func() {
-		_ = a.Write(&LogItem{Message: "a"}, false)
-		_ = a.Write(&LogItem{Message: "b"}, false)
-		_ = a.Write(&LogItem{Message: "c"}, false)
+		_ = a.Write(&LogItem{Message: "a"})
+		_ = a.Write(&LogItem{Message: "b"})
+		_ = a.Write(&LogItem{Message: "c"})
 		close(done)
 	}()
 	<-done

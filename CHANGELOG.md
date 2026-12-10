@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Breaking:** masking can no longer be switched off (SEC-007): `Config.AESDisabled`, `AttrOption.EncryptStatus` and the `EncryptStatus*` constants are removed, and `Core.Write` no longer takes a flag.
+- **Breaking:** `Logger.GetContext` takes the parent context and keeps its cancellation (REL-006).
 - Minimum Go version is now 1.27.4 (GO-2026-6859, `net/http` `MaxBytesReader` crash).
 - `LogItem.Message` and `V1`-`V3` are scanned for `key=value` / `key: value` pairs with credential-like keys, `Bearer` tokens and `?code=` query parameters (S-047 item 4). Prose such as `error code=40001` is kept.
 - Passwords inside request structs no longer reach logs (S-044). The log-item masker now masks structs, pointers, arrays and `json.Marshaler` values (including `json.RawMessage`) by their JSON keys; such payloads are written with keys in sorted order.

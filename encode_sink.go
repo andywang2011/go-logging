@@ -41,10 +41,8 @@ func newEncodeSink(cfg Config) (*encodeSink, error) {
 	return s, nil
 }
 
-func (s *encodeSink) Write(item *LogItem, encrypt bool) error {
-	if encrypt {
-		maskLogItem(item)
-	}
+func (s *encodeSink) Write(item *LogItem) error {
+	maskLogItem(item)
 	b, err := encodeLogItem(item, s.indent)
 	if err != nil {
 		return err

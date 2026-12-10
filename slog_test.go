@@ -14,7 +14,7 @@ import (
 
 func setupSlogStdout(t *testing.T) {
 	t.Helper()
-	if err := SetupFromConfig(Config{Output: OutputStd, AESDisabled: true, AsyncSync: true}); err != nil {
+	if err := SetupFromConfig(Config{Output: OutputStd, AsyncSync: true}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = Close() })

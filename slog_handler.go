@@ -95,10 +95,7 @@ func (h *bridgeHandler) Handle(ctx context.Context, r slog.Record) error {
 		CreateTime: ts.Format(timeFormat),
 	}
 
-	cryptoMu.RLock()
-	encrypt := !aesDisabled
-	cryptoMu.RUnlock()
-	writeLog(item, encrypt)
+	writeLog(item)
 	return nil
 }
 

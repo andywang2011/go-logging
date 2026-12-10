@@ -34,19 +34,9 @@ const (
 
 const timeFormat = "2006-01-02 15:04:05.000000"
 
-const (
-	// EncryptStatusDefault uses the global masking configuration.
-	EncryptStatusDefault = 0
-	// EncryptStatusEnable forces field masking for this log line.
-	EncryptStatusEnable = 1
-	// EncryptStatusDisable disables field masking for this log line.
-	EncryptStatusDisable = 2
-)
-
 var (
 	// IsSetup is true after a successful SetupFromConfig call.
 	IsSetup        bool
-	aesDisabled    bool
 	maskFieldNames []string // lowercase field names for substring match
 )
 
@@ -96,8 +86,6 @@ type AttrOption struct {
 	RequestID string `json:"request_id"`
 	// StartTime enables execute_time calculation from this instant.
 	StartTime *time.Time `json:"start_time"`
-	// EncryptStatus overrides global masking (EncryptStatus* constants).
-	EncryptStatus int `json:"encrypt_status"`
 	// DisablePrintBody clears Response before encoding when true.
 	DisablePrintBody bool `json:"disable_print_body"`
 }
@@ -110,7 +98,6 @@ func SetupFromConfig(cfg Config) error {
 	if err := configureCrypto(cfg); err != nil {
 		return err
 	}
-	aesDisabled = cfg.AESDisabled
 	core, err := buildCore(cfg)
 	if err != nil {
 		return err
@@ -231,9 +218,6 @@ func (l *Logger) stash(lev level, msg string, req, resp any, opts ...AttrOption)
 		}
 	}
 
-	cryptoMu.RLock()
-	encrypt := !aesDisabled
-	cryptoMu.RUnlock()
 	if len(opts) > 0 {
 		opt := opts[0]
 		if logs.RequestID == "" {
@@ -243,17 +227,11 @@ func (l *Logger) stash(lev level, msg string, req, resp any, opts ...AttrOption)
 			logs.ExecuteTime = time.Since(*opt.StartTime).Milliseconds()
 		}
 
-		// Per-line EncryptStatus overrides the global masking flag.
-		if opt.EncryptStatus == EncryptStatusEnable {
-			encrypt = true
-		} else if opt.EncryptStatus == EncryptStatusDisable {
-			encrypt = false
-		}
 		if opt.DisablePrintBody {
 			logs.Response = nil
 		}
 	}
-	writeLog(logs, encrypt)
+	writeLog(logs)
 }
 
 // Info writes an info-level log line.

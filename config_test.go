@@ -7,9 +7,8 @@ import (
 
 func TestSetupFromConfig(t *testing.T) {
 	cfg := Config{
-		Output:      OutputStd,
-		AESDisabled: true,
-		AsyncSync:   true,
+		Output:    OutputStd,
+		AsyncSync: true,
 	}
 	err := SetupFromConfig(cfg)
 	if err != nil {

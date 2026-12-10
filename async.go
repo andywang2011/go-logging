@@ -6,8 +6,7 @@ import (
 )
 
 type logTask struct {
-	item    *LogItem
-	encrypt bool
+	item *LogItem
 }
 
 type asyncCore struct {
@@ -33,8 +32,8 @@ func newAsyncCore(next Core, queueSize int, dropFull bool) *asyncCore {
 	return a
 }
 
-func (a *asyncCore) Write(item *LogItem, encrypt bool) error {
-	task, err := cloneLogTask(item, encrypt)
+func (a *asyncCore) Write(item *LogItem) error {
+	task, err := cloneLogTask(item)
 	if err != nil {
 		return err
 	}
@@ -87,12 +86,12 @@ func (a *asyncCore) Close() error {
 func (a *asyncCore) worker() {
 	defer a.wg.Done()
 	for task := range a.ch {
-		_ = a.next.Write(task.item, task.encrypt)
+		_ = a.next.Write(task.item)
 		WrittenLogs.Add(1)
 	}
 }
 
-func cloneLogTask(item *LogItem, encrypt bool) (*logTask, error) {
+func cloneLogTask(item *LogItem) (*logTask, error) {
 	b, err := json.Marshal(item)
 	if err != nil {
 		return nil, err
@@ -101,5 +100,5 @@ func cloneLogTask(item *LogItem, encrypt bool) (*logTask, error) {
 	if err := json.Unmarshal(b, &copy); err != nil {
 		return nil, err
 	}
-	return &logTask{item: &copy, encrypt: encrypt}, nil
+	return &logTask{item: &copy}, nil
 }

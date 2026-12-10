@@ -6,9 +6,8 @@ import (
 
 func ExampleSetupFromConfig() {
 	err := logging.SetupFromConfig(logging.Config{
-		Output:      logging.OutputFmt,
-		LogTopic:    "my-app",
-		AESDisabled: true,
+		Output:   logging.OutputFmt,
+		LogTopic: "my-app",
 	})
 	if err != nil {
 		return
