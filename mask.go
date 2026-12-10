@@ -1,6 +1,8 @@
 package logging
 
 import (
+	"bytes"
+	"encoding/json"
 	"reflect"
 	"strings"
 )
@@ -44,6 +46,15 @@ func maskValue(v any) any {
 		return val
 	default:
 		rv := reflect.ValueOf(v)
+		// Structs, pointers, arrays and custom marshalers are masked by the
+		// keys they will have in the encoded line (json tags).
+		if _, ok := v.(json.Marshaler); ok {
+			return maskEncoded(v)
+		}
+		switch rv.Kind() {
+		case reflect.Struct, reflect.Pointer, reflect.Array:
+			return maskEncoded(v)
+		}
 		if rv.Kind() == reflect.Map {
 			return maskReflectMap(rv)
 		}
@@ -52,6 +63,22 @@ func maskValue(v any) any {
 		}
 		return v
 	}
+}
+
+// maskEncoded encodes v to JSON, decodes it into maps and slices (numbers kept
+// verbatim) and masks that tree. A value that cannot be encoded is dropped.
+func maskEncoded(v any) any {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "[unserializable value omitted]"
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var out any
+	if err := dec.Decode(&out); err != nil {
+		return "[unserializable value omitted]"
+	}
+	return maskValue(out)
 }
 
 func maskMapStringAny(m map[string]any) map[string]any {

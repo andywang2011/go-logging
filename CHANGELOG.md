@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Passwords inside request structs no longer reach logs (S-044). The log-item masker now masks structs, pointers, arrays and `json.Marshaler` values (including `json.RawMessage`) by their JSON keys; such payloads are written with keys in sorted order.
 - Verification codes no longer reach logs (S-047). `DefaultRedactor` and the log-item masker now redact the whole JSON keys `otp`, `verify_code`, `sms_code`, `captcha` (any value type) and `code` (string values only; numeric status codes such as `{"code":40001}` are kept). `api_key` / `apikey` are added to the substring list. Do not add `code` to `DefaultSensitiveFields`.
 
 ### Added

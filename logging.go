@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -198,6 +199,9 @@ func (l *Logger) Setv3(v3 string) {
 
 func convert(val any) any {
 	switch v := val.(type) {
+	case json.RawMessage:
+		// Kept as JSON so the masker sees its keys (it also has a String method).
+		return v
 	case error:
 		return v.Error()
 	case fmt.Stringer:
