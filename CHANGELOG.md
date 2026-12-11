@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-11
+
 ### Fixed
 
 - `LogTopic` must be a single directory name; values with separators or `..` are now a setup error (P2 B22).
