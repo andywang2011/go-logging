@@ -12,7 +12,7 @@ func TestAsyncCore_WriteAndClose(t *testing.T) {
 	WrittenLogs.Store(0)
 	sink := &encodeSink{output: OutputStd, writer: discardWriter{}}
 	a := newAsyncCore(sink, 128, true)
-	if err := a.Write(&LogItem{Message: "async-one"}, false); err != nil {
+	if err := a.Write(&LogItem{Message: "async-one"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Close(); err != nil {
@@ -31,7 +31,7 @@ func TestAsyncCore_DropOnFull(t *testing.T) {
 	gate := make(chan struct{})
 	sink := &encodeSink{output: OutputStd, writer: &blockingWriter{gate: gate}}
 	a := newAsyncCore(sink, 2, true)
-	if err := a.Write(&LogItem{Message: "block"}, false); err != nil {
+	if err := a.Write(&LogItem{Message: "block"}); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(200 * time.Millisecond)
@@ -39,7 +39,7 @@ func TestAsyncCore_DropOnFull(t *testing.T) {
 		time.Sleep(2 * time.Millisecond)
 	}
 	for i := 0; i < 20; i++ {
-		_ = a.Write(&LogItem{Message: "x"}, false)
+		_ = a.Write(&LogItem{Message: "x"})
 	}
 	close(gate)
 	_ = a.Close()
@@ -64,10 +64,9 @@ func (w *blockingWriter) Write(p []byte) (int, error) {
 
 func TestMaskLogItem_beforeEncode(t *testing.T) {
 	if err := SetupFromConfig(Config{
-		Output:      OutputStd,
-		AESDisabled: false,
-		AESFields:   []string{"password"},
-		AsyncSync:   true,
+		Output:    OutputStd,
+		AESFields: []string{"password"},
+		AsyncSync: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +81,7 @@ func TestMaskLogItem_beforeEncode(t *testing.T) {
 }
 
 func TestAsyncFmtOutputStaysSync(t *testing.T) {
-	if err := SetupFromConfig(Config{Output: OutputFmt, AESDisabled: true}); err != nil {
+	if err := SetupFromConfig(Config{Output: OutputFmt}); err != nil {
 		t.Fatal(err)
 	}
 	defer Close()
@@ -97,12 +96,11 @@ func TestAsyncIntegration(t *testing.T) {
 	WrittenLogs.Store(0)
 	if err := SetupFromConfig(Config{
 		Output:         OutputStd,
-		AESDisabled:    true,
 		AsyncQueueSize: 64,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	writeLog(&LogItem{Message: "async-int"}, false)
+	writeLog(&LogItem{Message: "async-int"})
 	deadline := time.Now().Add(500 * time.Millisecond)
 	for WrittenLogs.Load() < 1 && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
@@ -116,14 +114,14 @@ func TestAsyncIntegration(t *testing.T) {
 func TestAsyncCore_WriteAfterCloseNoPanic(t *testing.T) {
 	sink := &encodeSink{output: OutputStd, writer: discardWriter{}}
 	a := newAsyncCore(sink, 8, true)
-	if err := a.Write(&LogItem{Message: "before"}, false); err != nil {
+	if err := a.Write(&LogItem{Message: "before"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := a.Close(); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 100; i++ {
-		if err := a.Write(&LogItem{Message: "after"}, false); err != nil {
+		if err := a.Write(&LogItem{Message: "after"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -138,7 +136,7 @@ func TestClose_ConcurrentWriteNoPanic(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < 50; j++ {
-				_ = a.Write(&LogItem{Message: "race"}, false)
+				_ = a.Write(&LogItem{Message: "race"})
 			}
 		}()
 	}
@@ -155,7 +153,6 @@ func TestSetupFromConfig_twiceNoGoroutineLeak(t *testing.T) {
 	for i := 0; i < 3; i++ {
 		if err := SetupFromConfig(Config{
 			Output:         OutputStd,
-			AESDisabled:    true,
 			AsyncQueueSize: 16,
 		}); err != nil {
 			t.Fatal(err)

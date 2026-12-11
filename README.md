@@ -7,7 +7,7 @@ Structured JSON business logging keyed by `request_id` and v1–v3 dimensions, w
 ## Install
 
 ```bash
-go get github.com/andywang2011/go-logging@v0.1.0
+go get github.com/andywang2011/go-logging@latest
 ```
 
 ## Quick start
@@ -16,7 +16,6 @@ go get github.com/andywang2011/go-logging@v0.1.0
 err := logging.SetupFromConfig(logging.Config{
 	Output:      logging.OutputFmt,
 	LogTopic:    "my-app",
-	AESDisabled: true,
 })
 if err != nil {
 	// handle

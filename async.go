@@ -6,8 +6,7 @@ import (
 )
 
 type logTask struct {
-	item    *LogItem
-	encrypt bool
+	item *LogItem
 }
 
 type asyncCore struct {
@@ -16,7 +15,7 @@ type asyncCore struct {
 	dropFull    bool
 	wg          sync.WaitGroup
 	once        sync.Once
-	mu          sync.Mutex
+	mu          sync.RWMutex // senders share it; Close takes it before closing ch
 	closed      bool
 	closeNotify chan struct{}
 }
@@ -33,49 +32,39 @@ func newAsyncCore(next Core, queueSize int, dropFull bool) *asyncCore {
 	return a
 }
 
-func (a *asyncCore) Write(item *LogItem, encrypt bool) error {
-	task, err := cloneLogTask(item, encrypt)
+func (a *asyncCore) Write(item *LogItem) error {
+	task, err := cloneLogTask(item)
 	if err != nil {
 		return err
 	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.closed {
+		return nil
+	}
 	if a.dropFull {
-		a.mu.Lock()
-		if a.closed {
-			a.mu.Unlock()
-			return nil
-		}
 		select {
 		case a.ch <- task:
 		default:
-			if !a.closed {
-				DroppedLogs.Add(1)
-			}
+			DroppedLogs.Add(1)
 		}
-		a.mu.Unlock()
 		return nil
 	}
-	for {
-		a.mu.Lock()
-		if a.closed {
-			a.mu.Unlock()
-			return nil
-		}
-		a.mu.Unlock()
-		select {
-		case a.ch <- task:
-			return nil
-		case <-a.closeNotify:
-		}
+	select {
+	case a.ch <- task:
+	case <-a.closeNotify:
+		DroppedLogs.Add(1)
 	}
+	return nil
 }
 
 func (a *asyncCore) Close() error {
 	a.once.Do(func() {
+		close(a.closeNotify) // release blocked senders first
 		a.mu.Lock()
 		a.closed = true
+		close(a.ch) // no sender holds the read lock now
 		a.mu.Unlock()
-		close(a.closeNotify)
-		close(a.ch)
 	})
 	a.wg.Wait()
 	if c, ok := a.next.(interface{ Close() error }); ok {
@@ -87,12 +76,15 @@ func (a *asyncCore) Close() error {
 func (a *asyncCore) worker() {
 	defer a.wg.Done()
 	for task := range a.ch {
-		_ = a.next.Write(task.item, task.encrypt)
+		if err := a.next.Write(task.item); err != nil {
+			FailedLogs.Add(1)
+			continue
+		}
 		WrittenLogs.Add(1)
 	}
 }
 
-func cloneLogTask(item *LogItem, encrypt bool) (*logTask, error) {
+func cloneLogTask(item *LogItem) (*logTask, error) {
 	b, err := json.Marshal(item)
 	if err != nil {
 		return nil, err
@@ -101,5 +93,5 @@ func cloneLogTask(item *LogItem, encrypt bool) (*logTask, error) {
 	if err := json.Unmarshal(b, &copy); err != nil {
 		return nil, err
 	}
-	return &logTask{item: &copy, encrypt: encrypt}, nil
+	return &logTask{item: &copy}, nil
 }

@@ -14,7 +14,7 @@ func syncConfig(cfg Config) Config {
 }
 
 func TestEncodeSinkStdout(t *testing.T) {
-	if err := SetupFromConfig(syncConfig(Config{Output: OutputStd, AESDisabled: true})); err != nil {
+	if err := SetupFromConfig(syncConfig(Config{Output: OutputStd})); err != nil {
 		t.Fatal(err)
 	}
 	defer Close()
@@ -28,7 +28,7 @@ func TestEncodeSinkStdout(t *testing.T) {
 }
 
 func TestEncodeSinkDefaultStdout(t *testing.T) {
-	if err := SetupFromConfig(syncConfig(Config{Output: "unknown", AESDisabled: true})); err != nil {
+	if err := SetupFromConfig(syncConfig(Config{Output: "unknown"})); err != nil {
 		t.Fatal(err)
 	}
 	defer Close()
@@ -48,10 +48,9 @@ func TestEncodeSinkFileMask(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chdir(wd) })
 
 	if err := SetupFromConfig(syncConfig(Config{
-		Output:      OutputFile,
-		LogTopic:    "enc",
-		AESDisabled: false,
-		AESFields:   []string{"token"},
+		Output:    OutputFile,
+		LogTopic:  "enc",
+		AESFields: []string{"token"},
 	})); err != nil {
 		t.Fatal(err)
 	}

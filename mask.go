@@ -1,11 +1,14 @@
 package logging
 
 import (
+	"bytes"
+	"encoding/json"
 	"reflect"
 	"strings"
 )
 
-// maskLogItem applies field-level masking to request/response before JSON encoding.
+// maskLogItem applies field-level masking to request/response, and key=value
+// masking to the free-text fields, before JSON encoding.
 // Matched string values are always replaced with "***" (AES masking was removed).
 func maskLogItem(item *LogItem) {
 	cryptoMu.RLock()
@@ -15,6 +18,10 @@ func maskLogItem(item *LogItem) {
 	}
 	item.Request = maskValue(item.Request)
 	item.Response = maskValue(item.Response)
+	item.Message = maskText(item.Message)
+	item.V1 = maskText(item.V1)
+	item.V2 = maskText(item.V2)
+	item.V3 = maskText(item.V3)
 }
 
 func maskValue(v any) any {
@@ -27,7 +34,7 @@ func maskValue(v any) any {
 	case map[string]string:
 		out := make(map[string]string, len(val))
 		for k, s := range val {
-			if fieldMatches(k) {
+			if fieldMatches(k) || exactFieldMatches(k, s) {
 				out[k] = maskString(s)
 			} else {
 				out[k] = s
@@ -44,6 +51,15 @@ func maskValue(v any) any {
 		return val
 	default:
 		rv := reflect.ValueOf(v)
+		// Structs, pointers, arrays and custom marshalers are masked by the
+		// keys they will have in the encoded line (json tags).
+		if _, ok := v.(json.Marshaler); ok {
+			return maskEncoded(v)
+		}
+		switch rv.Kind() {
+		case reflect.Struct, reflect.Pointer, reflect.Array:
+			return maskEncoded(v)
+		}
 		if rv.Kind() == reflect.Map {
 			return maskReflectMap(rv)
 		}
@@ -54,10 +70,26 @@ func maskValue(v any) any {
 	}
 }
 
+// maskEncoded encodes v to JSON, decodes it into maps and slices (numbers kept
+// verbatim) and masks that tree. A value that cannot be encoded is dropped.
+func maskEncoded(v any) any {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "[unserializable value omitted]"
+	}
+	dec := json.NewDecoder(bytes.NewReader(b))
+	dec.UseNumber()
+	var out any
+	if err := dec.Decode(&out); err != nil {
+		return "[unserializable value omitted]"
+	}
+	return maskValue(out)
+}
+
 func maskMapStringAny(m map[string]any) map[string]any {
 	out := make(map[string]any, len(m))
 	for k, val := range m {
-		if fieldMatches(k) {
+		if fieldMatches(k) || exactFieldMatches(k, val) {
 			out[k] = maskScalar(val)
 		} else {
 			out[k] = maskValue(val)
@@ -71,7 +103,7 @@ func maskReflectMap(rv reflect.Value) map[string]any {
 	for _, key := range rv.MapKeys() {
 		ks := key.String()
 		val := rv.MapIndex(key).Interface()
-		if fieldMatches(ks) {
+		if fieldMatches(ks) || exactFieldMatches(ks, val) {
 			out[ks] = maskScalar(val)
 		} else {
 			out[ks] = maskValue(val)
@@ -105,6 +137,13 @@ func maskString(s string) string {
 		return ""
 	}
 	return "***"
+}
+
+// exactFieldMatches applies the whole-key rules (DefaultSensitiveExactFields,
+// DefaultSensitiveStringFields) so verification codes are masked while numeric
+// status codes are kept.
+func exactFieldMatches(key string, value any) bool {
+	return exactKeySensitive(key, value, DefaultSensitiveExactFields, DefaultSensitiveStringFields)
 }
 
 func fieldMatches(key string) bool {

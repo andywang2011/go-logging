@@ -16,8 +16,6 @@ const (
 type Config struct {
 	// Output selects the sink: file, fmt, or std.
 	Output string
-	// AESDisabled disables field masking when true.
-	AESDisabled bool
 	// AESKey must be empty. AES field masking was removed; a non-empty value is rejected.
 	AESKey string
 	// AESFields lists field names to mask with "***" (case-insensitive substring match).

@@ -14,7 +14,7 @@ import (
 
 func setupSlogStdout(t *testing.T) {
 	t.Helper()
-	if err := SetupFromConfig(Config{Output: OutputStd, AESDisabled: true, AsyncSync: true}); err != nil {
+	if err := SetupFromConfig(Config{Output: OutputStd, AsyncSync: true}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = Close() })
@@ -22,7 +22,8 @@ func setupSlogStdout(t *testing.T) {
 
 func TestSlogFromContextAndContextWithLogger(t *testing.T) {
 	base := DefaultSlog()
-	if SlogFromContext(nil) != base {
+	var nilCtx context.Context
+	if SlogFromContext(nilCtx) != base {
 		t.Fatal("nil ctx should return DefaultSlog")
 	}
 	if SlogFromContext(context.Background()) != base {
@@ -164,7 +165,8 @@ func TestSetRequestIDEmptyNoop(t *testing.T) {
 	if got := SetRequestID(parent, ""); got != parent {
 		t.Fatal("empty request id should return parent")
 	}
-	if RequestIDFromContext(nil) != "" || TraceIDFromContext(nil) != "" || SpanIDFromContext(nil) != "" {
+	var nilCtx context.Context
+	if RequestIDFromContext(nilCtx) != "" || TraceIDFromContext(nilCtx) != "" || SpanIDFromContext(nilCtx) != "" {
 		t.Fatal("nil ctx helpers should return empty")
 	}
 }

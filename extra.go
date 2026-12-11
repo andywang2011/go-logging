@@ -26,17 +26,10 @@ func (c *__ctx__) Value(key any) any {
 	return c.Context.Value(key)
 }
 
-// GetContext returns a context carrying this logger's dimensions for downstream calls.
-func (l *Logger) GetContext() context.Context {
-	return &__ctx__{
-		map[string]string{
-			XRequestID: l.RequestID,
-			"v1":       l.V1,
-			"v2":       l.V2,
-			"v3":       l.V3,
-		},
-		context.Background(),
-	}
+// GetContext returns parent carrying this logger's dimensions for downstream
+// calls; cancellation and deadlines of parent are preserved.
+func (l *Logger) GetContext(parent context.Context) context.Context {
+	return Attach(parent, l.RequestID, l.V1, l.V2, l.V3)
 }
 
 // NewContext returns a context with request_id and v1–v3 dimensions.

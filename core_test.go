@@ -6,7 +6,7 @@ import (
 )
 
 func TestClose_idempotent(t *testing.T) {
-	if err := SetupFromConfig(Config{Output: OutputStd, AESDisabled: true, AsyncSync: true}); err != nil {
+	if err := SetupFromConfig(Config{Output: OutputStd, AsyncSync: true}); err != nil {
 		t.Fatal(err)
 	}
 	if err := Close(); err != nil {
@@ -23,7 +23,6 @@ func TestClose_idempotent(t *testing.T) {
 func TestSetupClose_concurrentWrite(t *testing.T) {
 	if err := SetupFromConfig(Config{
 		Output:         OutputStd,
-		AESDisabled:    true,
 		AsyncQueueSize: 128,
 	}); err != nil {
 		t.Fatal(err)
@@ -36,7 +35,7 @@ func TestSetupClose_concurrentWrite(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for j := 0; j < 100; j++ {
-				writeLog(&LogItem{Message: "concurrent"}, false)
+				writeLog(&LogItem{Message: "concurrent"})
 			}
 		}()
 	}

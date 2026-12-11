@@ -14,6 +14,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `LogTopic` must be a single directory name; values with separators or `..` are now a setup error (P2 B22).
+- Closing the async logger while writers were blocked on a full queue could panic. Sink errors are counted in `FailedLogs` instead of being dropped silently (P2 B107).
+
+### Security
+
+- **Breaking:** masking can no longer be switched off (SEC-007): `Config.AESDisabled`, `AttrOption.EncryptStatus` and the `EncryptStatus*` constants are removed, and `Core.Write` no longer takes a flag.
+- **Breaking:** `Logger.GetContext` takes the parent context and keeps its cancellation (REL-006).
+- Minimum Go version is now 1.27.4 (GO-2026-6859, `net/http` `MaxBytesReader` crash).
+- `LogItem.Message` and `V1`-`V3` are scanned for `key=value` / `key: value` pairs with credential-like keys, `Bearer` tokens and `?code=` query parameters (S-047 item 4). Prose such as `error code=40001` is kept.
+- Passwords inside request structs no longer reach logs (S-044). The log-item masker now masks structs, pointers, arrays and `json.Marshaler` values (including `json.RawMessage`) by their JSON keys; such payloads are written with keys in sorted order.
+- Verification codes no longer reach logs (S-047). `DefaultRedactor` and the log-item masker now redact the whole JSON keys `otp`, `verify_code`, `sms_code`, `captcha` (any value type) and `code` (string values only; numeric status codes such as `{"code":40001}` are kept). `api_key` / `apikey` are added to the substring list. Do not add `code` to `DefaultSensitiveFields`.
+
+### Added
+
+- `DefaultSensitiveExactFields`, `DefaultSensitiveStringFields`, `DefaultRedactor.ExactFields` / `StringFields`, and `DefaultRedactor.RedactQuery(url.Values)`.
+
+### Known gaps
+
+- The text scan is pattern based: a secret written into a message without a recognisable key is not detected.
+
 ## [0.3.2] - 2026-11-30
 
 

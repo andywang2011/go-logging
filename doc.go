@@ -11,7 +11,7 @@
 //   - Async writes with drop-on-full (default) or optional blocking mode.
 //   - Field-level masking with "***" for sensitive request/response fields (no AES).
 //   - AES masking was removed; Config.AESKey must be empty (SetupFromConfig returns ErrAESKeyUnsupported otherwise).
-//     Config.AESFields / AESDisabled keep their names for compatibility but only control "***" masking.
+//     Config.AESFields keeps its name for compatibility and only adds keys to the "***" masking, which is always on.
 //   - DefaultRedactor.RedactJSONBody replaces non-JSON bodies with "[non-json body omitted]".
 //   - Preferred slog APIs: DefaultSlog / SlogFromContext / NewSlogHandler bridge into SetupFromConfig
 //     (UTC timestamps, context request_id/trace_id/span_id, DefaultSensitiveFields redaction).

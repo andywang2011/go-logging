@@ -14,7 +14,7 @@ func TestNewContextAndFromContext(t *testing.T) {
 	}
 
 	l2 := NewLogger("a", "b", "c", "d")
-	ctx2 := l2.GetContext()
+	ctx2 := l2.GetContext(context.Background())
 	l3 := FromContext(ctx2)
 	if l3.RequestID != "a" || l3.V1 != "b" {
 		t.Fatalf("GetContext roundtrip = %+v", l3)

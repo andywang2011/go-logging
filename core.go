@@ -7,7 +7,7 @@ import (
 
 // Core is the log write pipeline (async queue plus JSON encoding sink).
 type Core interface {
-	Write(item *LogItem, encrypt bool) error
+	Write(item *LogItem) error
 	Close() error
 }
 
@@ -18,6 +18,8 @@ var (
 	DroppedLogs atomic.Uint64
 	// WrittenLogs counts log lines successfully written after dequeue.
 	WrittenLogs atomic.Uint64
+	// FailedLogs counts log lines the async worker could not write.
+	FailedLogs atomic.Uint64
 )
 
 // Close drains the async queue and shuts down workers; safe to call multiple times before exit.
@@ -38,14 +40,14 @@ func closeCoreLocked() error {
 	return err
 }
 
-func writeLog(item *LogItem, encrypt bool) {
+func writeLog(item *LogItem) {
 	coreMu.RLock()
 	c := defaultCore
 	coreMu.RUnlock()
 	if c == nil {
 		return
 	}
-	_ = c.Write(item, encrypt)
+	_ = c.Write(item)
 }
 
 func buildCore(cfg Config) (Core, error) {

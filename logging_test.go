@@ -24,7 +24,7 @@ func captureStdout(fn func()) string {
 
 func setupStdout(t *testing.T) {
 	t.Helper()
-	if err := SetupFromConfig(Config{Output: OutputStd, AESDisabled: true, AsyncSync: true}); err != nil {
+	if err := SetupFromConfig(Config{Output: OutputStd, AsyncSync: true}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = Close() })
@@ -114,7 +114,6 @@ func TestStashAttrOption(t *testing.T) {
 		l.Info("opt", "req", "resp", AttrOption{
 			RequestID:        "from-opt",
 			StartTime:        &start,
-			EncryptStatus:    EncryptStatusDisable,
 			DisablePrintBody: true,
 		})
 	})
@@ -129,21 +128,18 @@ func TestStashAttrOption(t *testing.T) {
 	}
 }
 
-func TestStashEncryptStatusEnable(t *testing.T) {
+func TestStashMasksConfiguredField(t *testing.T) {
 	err := SetupFromConfig(Config{
-		Output:      OutputStd,
-		AESDisabled: true,
-		AESFields:   []string{"secret"},
-		AsyncSync:   true,
+		Output:    OutputStd,
+		AESFields: []string{"secret"},
+		AsyncSync: true,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer Close()
 	out := captureStdout(func() {
-		New().Info("enc", map[string]string{"secret": "plain"}, nil, AttrOption{
-			EncryptStatus: EncryptStatusEnable,
-		})
+		New().Info("enc", map[string]string{"secret": "plain"}, nil)
 	})
 	if strings.Contains(out, "plain") {
 		t.Errorf("expected encrypted output, got: %s", out)
@@ -164,10 +160,9 @@ func TestSetupFromConfig_RejectsAESKeySizes(t *testing.T) {
 	for _, size := range []int{16, 24, 32} {
 		key := strings.Repeat("k", size)
 		err := SetupFromConfig(Config{
-			Output:      OutputStd,
-			AESKey:      key,
-			AESFields:   []string{"field"},
-			AESDisabled: false,
+			Output:    OutputStd,
+			AESKey:    key,
+			AESFields: []string{"field"},
 		})
 		if !errors.Is(err, ErrAESKeyUnsupported) {
 			t.Errorf("key size %d: err = %v, want ErrAESKeyUnsupported", size, err)
@@ -191,7 +186,6 @@ func TestSetupFromConfig_FileOutput(t *testing.T) {
 		LogTopic:        "ut",
 		FileMaxSize:     1,
 		FileBackupCount: 1,
-		AESDisabled:     true,
 		AsyncSync:       true,
 	}); err != nil {
 		t.Fatal(err)
@@ -218,10 +212,9 @@ func TestSetupFromConfig_EmptyLogTopicDefaultsApp(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chdir(wd) })
 
 	if err := SetupFromConfig(Config{
-		Output:      OutputFile,
-		LogTopic:    "",
-		AESDisabled: true,
-		AsyncSync:   true,
+		Output:    OutputFile,
+		LogTopic:  "",
+		AsyncSync: true,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +226,7 @@ func TestSetupFromConfig_EmptyLogTopicDefaultsApp(t *testing.T) {
 }
 
 func TestOutputFmt(t *testing.T) {
-	if err := SetupFromConfig(Config{Output: OutputFmt, AESDisabled: true}); err != nil {
+	if err := SetupFromConfig(Config{Output: OutputFmt}); err != nil {
 		t.Fatal(err)
 	}
 	_ = captureStdout(func() {
@@ -243,9 +236,8 @@ func TestOutputFmt(t *testing.T) {
 
 func TestOutputFmt_withEncrypt(t *testing.T) {
 	if err := SetupFromConfig(Config{
-		Output:      OutputFmt,
-		AESDisabled: false,
-		AESFields:   []string{"token"},
+		Output:    OutputFmt,
+		AESFields: []string{"token"},
 	}); err != nil {
 		t.Fatal(err)
 	}
