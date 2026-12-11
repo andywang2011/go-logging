@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 
 	"gopkg.in/natefinch/lumberjack.v2"
 )
@@ -17,6 +18,10 @@ type encodeSink struct {
 	indent   bool
 }
 
+var topicPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
+
+func validTopic(t string) bool { return topicPattern.MatchString(t) && t != "." && t != ".." }
+
 func newEncodeSink(cfg Config) (*encodeSink, error) {
 	s := &encodeSink{output: cfg.Output}
 	switch cfg.Output {
@@ -24,6 +29,9 @@ func newEncodeSink(cfg Config) (*encodeSink, error) {
 		topic := cfg.LogTopic
 		if topic == "" {
 			topic = "app"
+		}
+		if !validTopic(topic) {
+			return nil, fmt.Errorf("logging: LogTopic %q must be a single directory name (letters, digits, . _ -)", topic)
 		}
 		s.writer = &lumberjack.Logger{
 			Filename:   "log/" + topic + "/app.log",

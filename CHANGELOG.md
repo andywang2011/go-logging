@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `LogTopic` must be a single directory name; values with separators or `..` are now a setup error (P2 B22).
+- Closing the async logger while writers were blocked on a full queue could panic. Sink errors are counted in `FailedLogs` instead of being dropped silently (P2 B107).
+
 ### Security
 
 - **Breaking:** masking can no longer be switched off (SEC-007): `Config.AESDisabled`, `AttrOption.EncryptStatus` and the `EncryptStatus*` constants are removed, and `Core.Write` no longer takes a flag.

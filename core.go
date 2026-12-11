@@ -18,6 +18,8 @@ var (
 	DroppedLogs atomic.Uint64
 	// WrittenLogs counts log lines successfully written after dequeue.
 	WrittenLogs atomic.Uint64
+	// FailedLogs counts log lines the async worker could not write.
+	FailedLogs atomic.Uint64
 )
 
 // Close drains the async queue and shuts down workers; safe to call multiple times before exit.

@@ -15,7 +15,7 @@ type asyncCore struct {
 	dropFull    bool
 	wg          sync.WaitGroup
 	once        sync.Once
-	mu          sync.Mutex
+	mu          sync.RWMutex // senders share it; Close takes it before closing ch
 	closed      bool
 	closeNotify chan struct{}
 }
@@ -37,44 +37,34 @@ func (a *asyncCore) Write(item *LogItem) error {
 	if err != nil {
 		return err
 	}
+	a.mu.RLock()
+	defer a.mu.RUnlock()
+	if a.closed {
+		return nil
+	}
 	if a.dropFull {
-		a.mu.Lock()
-		if a.closed {
-			a.mu.Unlock()
-			return nil
-		}
 		select {
 		case a.ch <- task:
 		default:
-			if !a.closed {
-				DroppedLogs.Add(1)
-			}
+			DroppedLogs.Add(1)
 		}
-		a.mu.Unlock()
 		return nil
 	}
-	for {
-		a.mu.Lock()
-		if a.closed {
-			a.mu.Unlock()
-			return nil
-		}
-		a.mu.Unlock()
-		select {
-		case a.ch <- task:
-			return nil
-		case <-a.closeNotify:
-		}
+	select {
+	case a.ch <- task:
+	case <-a.closeNotify:
+		DroppedLogs.Add(1)
 	}
+	return nil
 }
 
 func (a *asyncCore) Close() error {
 	a.once.Do(func() {
+		close(a.closeNotify) // release blocked senders first
 		a.mu.Lock()
 		a.closed = true
+		close(a.ch) // no sender holds the read lock now
 		a.mu.Unlock()
-		close(a.closeNotify)
-		close(a.ch)
 	})
 	a.wg.Wait()
 	if c, ok := a.next.(interface{ Close() error }); ok {
@@ -86,7 +76,10 @@ func (a *asyncCore) Close() error {
 func (a *asyncCore) worker() {
 	defer a.wg.Done()
 	for task := range a.ch {
-		_ = a.next.Write(task.item)
+		if err := a.next.Write(task.item); err != nil {
+			FailedLogs.Add(1)
+			continue
+		}
 		WrittenLogs.Add(1)
 	}
 }
