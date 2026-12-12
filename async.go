@@ -89,9 +89,9 @@ func cloneLogTask(item *LogItem) (*logTask, error) {
 	if err != nil {
 		return nil, err
 	}
-	var copy LogItem
-	if err := json.Unmarshal(b, &copy); err != nil {
+	var cp LogItem
+	if err := json.Unmarshal(b, &cp); err != nil {
 		return nil, err
 	}
-	return &logTask{item: &copy}, nil
+	return &logTask{item: &cp}, nil
 }

@@ -3,9 +3,10 @@ package logging
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/andywang2011/go-logging/redact"
 	"reflect"
 	"strings"
+
+	"github.com/andywang2011/go-logging/redact"
 )
 
 // maskLogItem applies field-level masking to request/response, and key=value

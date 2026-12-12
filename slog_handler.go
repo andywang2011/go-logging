@@ -2,10 +2,11 @@ package logging
 
 import (
 	"context"
-	"github.com/andywang2011/go-logging/redact"
 	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/andywang2011/go-logging/redact"
 )
 
 // bridgeHandler is a slog.Handler that converts records into LogItem and writes
@@ -23,8 +24,8 @@ func NewSlogHandler() slog.Handler {
 	return newBridgeHandler(slog.LevelInfo)
 }
 
-func newBridgeHandler(min slog.Level) *bridgeHandler {
-	return &bridgeHandler{level: min}
+func newBridgeHandler(minLevel slog.Level) *bridgeHandler {
+	return &bridgeHandler{level: minLevel}
 }
 
 // Enabled reports whether a record at the given level should be handled.

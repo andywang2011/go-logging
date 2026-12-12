@@ -3,7 +3,6 @@ package logging
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/andywang2011/go-logging/redact"
 	"os"
 	"regexp"
 	"runtime"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/andywang2011/go-logging/redact"
 )
 
 var (
@@ -22,9 +23,13 @@ type level int8
 
 const (
 	_ level = iota
+	// FatalLevel is the most severe level; the process is expected to exit after logging it.
 	FatalLevel
+	// ErrorLevel marks failed operations.
 	ErrorLevel
+	// WarnLevel marks recoverable anomalies.
 	WarnLevel
+	// InfoLevel marks normal operational events.
 	InfoLevel
 )
 

@@ -1,3 +1,4 @@
+// Package redact masks sensitive HTTP headers and JSON or map payloads before they are logged.
 package redact
 
 import (

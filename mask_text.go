@@ -1,9 +1,10 @@
 package logging
 
 import (
-	"github.com/andywang2011/go-logging/redact"
 	"regexp"
 	"strings"
+
+	"github.com/andywang2011/go-logging/redact"
 )
 
 // Free-text fields (Message, V1-V3) are scanned for "sensitiveKey=value" and
