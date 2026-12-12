@@ -9,7 +9,7 @@ func TestSetupFromConfig_DefaultSensitiveFieldsAlwaysApplied(t *testing.T) {
 	if err := SetupFromConfig(Config{
 		Output:    OutputStd,
 		AsyncSync: true,
-		// AESFields intentionally empty — defaults must still redact.
+		// MaskFields intentionally empty — defaults must still redact.
 	}); err != nil {
 		t.Fatal(err)
 	}

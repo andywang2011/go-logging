@@ -27,9 +27,7 @@ logging.New().Info("service started", nil, nil)
 
 ## Examples
 
-```bash
-cd go-logging/examples/context && go run .
-```
+Runnable examples are in the `example_test.go` files and render on pkg.go.dev (see `ExampleFromContext` for request-scoped logging).
 
 ## License
 

@@ -10,10 +10,9 @@
 //   - File rotation (lumberjack), stdout, or colored fmt output.
 //   - Async writes with drop-on-full (default) or optional blocking mode.
 //   - Field-level masking with "***" for sensitive request/response fields (no AES).
-//   - AES masking was removed; Config.AESKey must be empty (SetupFromConfig returns ErrAESKeyUnsupported otherwise).
-//     Config.AESFields keeps its name for compatibility and only adds keys to the "***" masking, which is always on.
-//   - DefaultRedactor.RedactJSONBody replaces non-JSON bodies with "[non-json body omitted]".
+//   - Config.MaskFields adds extra keys to the always-on "***" masking (redact.DefaultSensitiveFields).
+//   - redact.DefaultRedactor.RedactJSONBody replaces non-JSON bodies with "[non-json body omitted]".
 //   - Preferred slog APIs: DefaultSlog / SlogFromContext / NewSlogHandler bridge into SetupFromConfig
-//     (UTC timestamps, context request_id/trace_id/span_id, DefaultSensitiveFields redaction).
+//     (UTC timestamps, context request_id/trace_id/span_id, redact.DefaultSensitiveFields redaction).
 //     Legacy Logger (Info/Warn/Error/New/SetRequestID/FromContext) remains fully supported.
 package logging

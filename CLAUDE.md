@@ -25,7 +25,7 @@ go doc .                          # 查 API，优先于读实现
 | `NewContext(reqid, v1, v2, v3)` | 注入 ctx（配合 `FromContext`） |
 | `NewDefaultRedactor()` | 敏感字段脱敏器（`***` 掩码；非 JSON body 默认省略） |
 
-能力：文件滚动（lumberjack）/ stdout / 彩色 fmt 三种 sink；异步写队列满则丢弃（可配阻塞）；AES 字段脱敏配置 `app.aes.fields` 由调用方消费。
+能力：文件滚动（lumberjack）/ stdout / 彩色 fmt 三种 sink；异步写队列满则丢弃（可配阻塞）；额外脱敏字段通过 `Config.MaskFields` 注入（默认敏感字段见 `redact` 子包）。
 
 ## 设计约束（doc.go 为事实源，改动须同步）
 
@@ -42,4 +42,4 @@ go doc .                          # 查 API，优先于读实现
 
 ## 文档索引
 
-[doc.go](doc.go)（设计约束）· [README.md](README.md) · [CHANGELOG.md](CHANGELOG.md) · [examples/](examples/) · [../docs/GO_LIBS.md](../docs/GO_LIBS.md)
+[doc.go](doc.go)（设计约束）· [README.md](README.md) · [CHANGELOG.md](CHANGELOG.md) · example_test.go · [../docs/GO_LIBS.md](../docs/GO_LIBS.md)

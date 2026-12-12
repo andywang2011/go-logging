@@ -1,7 +1,6 @@
 package logging
 
 import (
-	"errors"
 	"testing"
 )
 
@@ -20,22 +19,10 @@ func TestSetupFromConfig(t *testing.T) {
 	}
 }
 
-func TestSetupFromConfig_RejectsAESKey(t *testing.T) {
+func TestSetupFromConfig_InvalidMaskField(t *testing.T) {
 	cfg := Config{
-		Output:    OutputStd,
-		AESKey:    "0123456789abcdef",
-		AESFields: []string{"secret"},
-	}
-	err := SetupFromConfig(cfg)
-	if !errors.Is(err, ErrAESKeyUnsupported) {
-		t.Fatalf("err = %v, want ErrAESKeyUnsupported", err)
-	}
-}
-
-func TestSetupFromConfig_InvalidAESField(t *testing.T) {
-	cfg := Config{
-		Output:    OutputStd,
-		AESFields: []string{"invalid-field!"},
+		Output:     OutputStd,
+		MaskFields: []string{"invalid-field!"},
 	}
 	err := SetupFromConfig(cfg)
 	if err == nil {

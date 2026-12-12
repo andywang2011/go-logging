@@ -1,16 +1,31 @@
 # Changelog
 
-
-## [{ver}] - 2026-11-29
-
-### Added
-
-- AI agent scaffolding (CLAUDE.md, AGENTS.md, .claude skill, .agents, .cursor rule).
-
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.5.0] - 2026-12-12
+
+### Removed
+
+- The nested `examples` module (now an `Example` function in `example_*_test.go`).
+
+### Changed (BREAKING)
+
+- Redaction moved to the new `redact` subpackage: `DefaultRedactor`, `Redactor`, `NewDefaultRedactor`, `DefaultSensitive*`, `SpreadMaps` and `Compress` are now `redact.*`. Packages that only need redaction no longer compile the logging pipeline.
+- `Config.AESFields` is renamed `Config.MaskFields`.
+
+### Removed (BREAKING)
+
+- `Config.AESKey` and `ErrAESKeyUnsupported` (AES masking was removed in an earlier release; the field only existed to reject it).
+- `CODE_OF_CONDUCT.md` and `CONTRIBUTING.md` from the repository.
+
+### Changed
+
+- `go` directive raised to 1.27.5; `review_p2_test.go` renamed `sink_hardening_test.go`.
 
 ## [Unreleased]
 
@@ -40,7 +55,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.2] - 2026-11-30
 
-
 ### Added
 
 - Preferred slog APIs: `DefaultSlog`, `SlogFromContext`, `ContextWithLogger`, and `NewSlogHandler` bridge into the existing `SetupFromConfig` pipeline (async queue / encodeSink).
@@ -56,7 +70,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Log `CreateTime` is formatted in UTC (including the slog bridge path).
 - Prefer slog APIs for new code; legacy `Logger` facade (`Info` / `Warn` / `Error` / `New` / `SetRequestID` / `FromContext`) remains supported.
-
 
 ## [0.2.0] - 2026-11-07
 
@@ -75,8 +88,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - CI uses go-version-file; added race, staticcheck, govulncheck, golangci-lint (gosec).
-
-
 
 ### Security / Breaking
 

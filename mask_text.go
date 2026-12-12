@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"github.com/andywang2011/go-logging/redact"
 	"regexp"
 	"strings"
 )
@@ -23,7 +24,7 @@ var (
 
 func textKeySensitive(key string) bool {
 	kl := strings.ToLower(key)
-	for _, f := range DefaultSensitiveExactFields {
+	for _, f := range redact.DefaultSensitiveExactFields {
 		if kl == strings.ToLower(f) {
 			return true
 		}
@@ -40,13 +41,13 @@ func maskText(s string) string {
 	if s == "" {
 		return s
 	}
-	s = textBearerRe.ReplaceAllString(s, "${1}"+redactedPlaceholder)
-	s = textQueryCodeRe.ReplaceAllString(s, "${1}"+redactedPlaceholder)
+	s = textBearerRe.ReplaceAllString(s, "${1}"+redact.Placeholder)
+	s = textQueryCodeRe.ReplaceAllString(s, "${1}"+redact.Placeholder)
 	return textPairRe.ReplaceAllStringFunc(s, func(m string) string {
 		g := textPairRe.FindStringSubmatch(m)
 		if !textKeySensitive(g[1]) {
 			return m
 		}
-		return g[1] + g[2] + redactedPlaceholder
+		return g[1] + g[2] + redact.Placeholder
 	})
 }

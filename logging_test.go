@@ -130,9 +130,9 @@ func TestStashAttrOption(t *testing.T) {
 
 func TestStashMasksConfiguredField(t *testing.T) {
 	err := SetupFromConfig(Config{
-		Output:    OutputStd,
-		AESFields: []string{"secret"},
-		AsyncSync: true,
+		Output:     OutputStd,
+		MaskFields: []string{"secret"},
+		AsyncSync:  true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -153,20 +153,6 @@ func TestStashAutoV2Caller(t *testing.T) {
 	})
 	if !strings.Contains(out, "logging_test.go") {
 		t.Errorf("expected caller file in v2, got: %s", out)
-	}
-}
-
-func TestSetupFromConfig_RejectsAESKeySizes(t *testing.T) {
-	for _, size := range []int{16, 24, 32} {
-		key := strings.Repeat("k", size)
-		err := SetupFromConfig(Config{
-			Output:    OutputStd,
-			AESKey:    key,
-			AESFields: []string{"field"},
-		})
-		if !errors.Is(err, ErrAESKeyUnsupported) {
-			t.Errorf("key size %d: err = %v, want ErrAESKeyUnsupported", size, err)
-		}
 	}
 }
 
@@ -236,8 +222,8 @@ func TestOutputFmt(t *testing.T) {
 
 func TestOutputFmt_withEncrypt(t *testing.T) {
 	if err := SetupFromConfig(Config{
-		Output:    OutputFmt,
-		AESFields: []string{"token"},
+		Output:     OutputFmt,
+		MaskFields: []string{"token"},
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -16,10 +16,10 @@ const (
 type Config struct {
 	// Output selects the sink: file, fmt, or std.
 	Output string
-	// AESKey must be empty. AES field masking was removed; a non-empty value is rejected.
-	AESKey string
-	// AESFields lists field names to mask with "***" (case-insensitive substring match).
-	AESFields []string
+	// MaskFields lists extra field names to mask with "***" (case-insensitive
+	// substring match). They are added to redact.DefaultSensitiveFields, which
+	// always apply.
+	MaskFields []string
 	// FileMaxSize is the max log file size in megabytes (file output only).
 	FileMaxSize int
 	// FileBackupCount is the number of rotated backups to retain (file output only).

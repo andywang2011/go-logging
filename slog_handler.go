@@ -2,6 +2,7 @@ package logging
 
 import (
 	"context"
+	"github.com/andywang2011/go-logging/redact"
 	"log/slog"
 	"sync"
 	"time"
@@ -73,7 +74,7 @@ func (h *bridgeHandler) Handle(ctx context.Context, r slog.Record) error {
 		}
 	}
 
-	redactor := NewDefaultRedactor()
+	redactor := redact.NewDefaultRedactor()
 	attrs = redactor.RedactMap(attrs)
 
 	ts := r.Time

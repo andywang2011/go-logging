@@ -3,16 +3,17 @@ package logging
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/andywang2011/go-logging/redact"
 	"reflect"
 	"strings"
 )
 
 // maskLogItem applies field-level masking to request/response, and key=value
 // masking to the free-text fields, before JSON encoding.
-// Matched string values are always replaced with "***" (AES masking was removed).
+// Matched string values are always replaced with "***".
 func maskLogItem(item *LogItem) {
-	cryptoMu.RLock()
-	defer cryptoMu.RUnlock()
+	maskMu.RLock()
+	defer maskMu.RUnlock()
 	if item == nil || len(maskFieldNames) == 0 {
 		return
 	}
@@ -139,11 +140,11 @@ func maskString(s string) string {
 	return "***"
 }
 
-// exactFieldMatches applies the whole-key rules (DefaultSensitiveExactFields,
-// DefaultSensitiveStringFields) so verification codes are masked while numeric
+// exactFieldMatches applies the whole-key rules (redact.DefaultSensitiveExactFields,
+// redact.DefaultSensitiveStringFields) so verification codes are masked while numeric
 // status codes are kept.
 func exactFieldMatches(key string, value any) bool {
-	return exactKeySensitive(key, value, DefaultSensitiveExactFields, DefaultSensitiveStringFields)
+	return redact.ExactKeySensitive(key, value, redact.DefaultSensitiveExactFields, redact.DefaultSensitiveStringFields)
 }
 
 func fieldMatches(key string) bool {

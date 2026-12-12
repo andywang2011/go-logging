@@ -48,9 +48,9 @@ func TestEncodeSinkFileMask(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chdir(wd) })
 
 	if err := SetupFromConfig(syncConfig(Config{
-		Output:    OutputFile,
-		LogTopic:  "enc",
-		AESFields: []string{"token"},
+		Output:     OutputFile,
+		LogTopic:   "enc",
+		MaskFields: []string{"token"},
 	})); err != nil {
 		t.Fatal(err)
 	}

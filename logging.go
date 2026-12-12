@@ -2,8 +2,8 @@ package logging
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
+	"github.com/andywang2011/go-logging/redact"
 	"os"
 	"regexp"
 	"runtime"
@@ -15,12 +15,8 @@ import (
 
 var (
 	validMaskFieldName = regexp.MustCompile(`^\w+$`)
-	cryptoMu           sync.RWMutex
+	maskMu             sync.RWMutex
 )
-
-// ErrAESKeyUnsupported is returned when Config.AESKey is non-empty.
-// AES field masking was removed; matched fields are always replaced with "***".
-var ErrAESKeyUnsupported = errors.New("logging: AESKey is no longer supported; use AESFields with *** masking only")
 
 type level int8
 
@@ -95,7 +91,7 @@ func SetupFromConfig(cfg Config) error {
 	coreMu.Lock()
 	defer coreMu.Unlock()
 	_ = closeCoreLocked()
-	if err := configureCrypto(cfg); err != nil {
+	if err := configureMask(cfg); err != nil {
 		return err
 	}
 	core, err := buildCore(cfg)
@@ -107,18 +103,14 @@ func SetupFromConfig(cfg Config) error {
 	return nil
 }
 
-func configureCrypto(cfg Config) error {
-	cryptoMu.Lock()
-	defer cryptoMu.Unlock()
+func configureMask(cfg Config) error {
+	maskMu.Lock()
+	defer maskMu.Unlock()
 	maskFieldNames = nil
 
-	if cfg.AESKey != "" {
-		return ErrAESKeyUnsupported
-	}
-
-	// Always apply DefaultSensitiveFields so empty AESFields still redacts PII.
-	seen := make(map[string]struct{}, len(DefaultSensitiveFields)+len(cfg.AESFields))
-	for _, f := range DefaultSensitiveFields {
+	// Always apply DefaultSensitiveFields so empty MaskFields still redacts PII.
+	seen := make(map[string]struct{}, len(redact.DefaultSensitiveFields)+len(cfg.MaskFields))
+	for _, f := range redact.DefaultSensitiveFields {
 		lf := strings.ToLower(f)
 		if _, ok := seen[lf]; ok {
 			continue
@@ -126,7 +118,7 @@ func configureCrypto(cfg Config) error {
 		seen[lf] = struct{}{}
 		maskFieldNames = append(maskFieldNames, lf)
 	}
-	for _, f := range cfg.AESFields {
+	for _, f := range cfg.MaskFields {
 		if !validMaskFieldName.MatchString(f) {
 			return fmt.Errorf("invalid mask field name: %s", f)
 		}

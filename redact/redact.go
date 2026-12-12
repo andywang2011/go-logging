@@ -1,4 +1,4 @@
-package logging
+package redact
 
 import (
 	"encoding/json"
@@ -72,7 +72,8 @@ var DefaultSensitiveStringFields = []string{
 	"code",
 }
 
-const redactedPlaceholder = "***"
+// Placeholder replaces every redacted value.
+const Placeholder = "***"
 
 // DefaultRedactor implements Redactor with configurable header and field name lists.
 type DefaultRedactor struct {
@@ -105,7 +106,7 @@ func (r *DefaultRedactor) RedactHeaders(h http.Header) map[string]any {
 	}
 	for k, vals := range h {
 		if r.headerSensitive(k) {
-			out[k] = redactedPlaceholder
+			out[k] = Placeholder
 			continue
 		}
 		if len(vals) == 1 {
@@ -179,12 +180,12 @@ func (r *DefaultRedactor) keySensitive(key string, value any) bool {
 	if r.fieldSensitive(key) {
 		return true
 	}
-	return exactKeySensitive(key, value, r.ExactFields, r.StringFields)
+	return ExactKeySensitive(key, value, r.ExactFields, r.StringFields)
 }
 
-// exactKeySensitive applies the whole-key rules: exact matches always redact,
+// ExactKeySensitive applies the whole-key rules: exact matches always redact,
 // string-only matches redact when value is a string, []byte or []string.
-func exactKeySensitive(key string, value any, exact, stringOnly []string) bool {
+func ExactKeySensitive(key string, value any, exact, stringOnly []string) bool {
 	for _, f := range exact {
 		if f != "" && strings.EqualFold(key, f) {
 			return true
@@ -220,7 +221,7 @@ func (r *DefaultRedactor) RedactQuery(q url.Values) url.Values {
 	out := make(url.Values, len(q))
 	for k, vs := range q {
 		if r.keySensitive(k, "") {
-			out[k] = []string{redactedPlaceholder}
+			out[k] = []string{Placeholder}
 			continue
 		}
 		out[k] = append([]string(nil), vs...)
@@ -234,7 +235,7 @@ func (r *DefaultRedactor) redactValue(v any) any {
 		out := make(map[string]any, len(val))
 		for k, child := range val {
 			if r.keySensitive(k, child) {
-				out[k] = redactedPlaceholder
+				out[k] = Placeholder
 			} else {
 				out[k] = r.redactValue(child)
 			}

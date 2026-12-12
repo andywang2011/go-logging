@@ -64,9 +64,9 @@ func (w *blockingWriter) Write(p []byte) (int, error) {
 
 func TestMaskLogItem_beforeEncode(t *testing.T) {
 	if err := SetupFromConfig(Config{
-		Output:    OutputStd,
-		AESFields: []string{"password"},
-		AsyncSync: true,
+		Output:     OutputStd,
+		MaskFields: []string{"password"},
+		AsyncSync:  true,
 	}); err != nil {
 		t.Fatal(err)
 	}
