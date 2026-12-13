@@ -1,5 +1,7 @@
 package logging
 
+import "fmt"
+
 // Log level values written to the JSON level field.
 const (
 	// LevelFatal is the fatal log level (JSON level value 1).
@@ -14,7 +16,8 @@ const (
 
 // Config holds logging module settings for injection and unit tests.
 type Config struct {
-	// Output selects the sink: file, fmt, or std.
+	// Output selects the sink: file, fmt, or std ("stdout" is accepted as an alias
+	// of std; an empty value means std). Any other value is rejected by SetupFromConfig.
 	Output string
 	// MaskFields lists extra field names to mask with "***" (case-insensitive
 	// substring match). They are added to redact.DefaultSensitiveFields, which
@@ -23,8 +26,15 @@ type Config struct {
 	// FileMaxSize is the max log file size in megabytes (file output only).
 	FileMaxSize int
 	// FileBackupCount is the number of rotated backups to retain (file output only).
+	// Zero keeps every backup, so set a limit or FileMaxAgeDays in production.
 	FileBackupCount int
-	// LogTopic is the directory name under log/<LogTopic>/app.log (file output only).
+	// FileMaxAgeDays deletes rotated backups older than this many days (file output only); zero keeps them.
+	FileMaxAgeDays int
+	// FileCompress gzips rotated backups (file output only).
+	FileCompress bool
+	// LogDir is the directory that holds <LogTopic>/app.log; defaults to "log" (file output only).
+	LogDir string
+	// LogTopic is the directory name under <LogDir>/<LogTopic>/app.log (file output only).
 	LogTopic string
 
 	// AsyncSync forces synchronous writes when true (tests/debug); default is async queue.
@@ -45,6 +55,18 @@ const (
 
 	defaultAsyncQueueSize = 4096
 )
+
+// normalizeOutput maps the configured sink name to a canonical one and rejects
+// typos instead of silently logging to stdout.
+func normalizeOutput(o string) (string, error) {
+	switch o {
+	case "", OutputStd, "stdout":
+		return OutputStd, nil
+	case OutputFile, OutputFmt:
+		return o, nil
+	}
+	return "", fmt.Errorf("logging: unsupported Output %q (want file, fmt or std)", o)
+}
 
 // ConfigDefault returns async logging defaults (Output still required for Setup).
 func ConfigDefault() Config {

@@ -7,7 +7,8 @@
 //   - Call Close before process exit to drain the async queue.
 //
 // Features:
-//   - File rotation (lumberjack), stdout, or colored fmt output.
+//   - File rotation (lumberjack, with LogDir, FileMaxAgeDays and FileCompress), stdout, or colored fmt output.
+//   - Output is validated: "", "std" and "stdout" mean stdout; an unknown value is an error.
 //   - Async writes with drop-on-full (default) or optional blocking mode.
 //   - Field-level masking with "***" for sensitive request/response fields (no AES).
 //   - Config.MaskFields adds extra keys to the always-on "***" masking (redact.DefaultSensitiveFields).

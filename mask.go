@@ -3,8 +3,11 @@ package logging
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/andywang2011/go-logging/redact"
 )
@@ -13,11 +16,15 @@ import (
 // masking to the free-text fields, before JSON encoding.
 // Matched string values are always replaced with "***".
 func maskLogItem(item *LogItem) {
-	maskMu.RLock()
-	defer maskMu.RUnlock()
-	if item == nil || len(maskFieldNames) == 0 {
+	if item == nil || item.masked {
 		return
 	}
+	maskMu.RLock()
+	defer maskMu.RUnlock()
+	if len(maskFieldNames) == 0 {
+		return
+	}
+	item.masked = true
 	item.Request = maskValue(item.Request)
 	item.Response = maskValue(item.Response)
 	item.Message = maskText(item.Message)
@@ -50,7 +57,9 @@ func maskValue(v any) any {
 		}
 		return out
 	case []string:
-		return val
+		return append([]string(nil), val...)
+	case []byte:
+		return append([]byte(nil), val...)
 	default:
 		rv := reflect.ValueOf(v)
 		// Structs, pointers, arrays and custom marshalers are masked by the
@@ -159,4 +168,52 @@ func fieldMatches(key string) bool {
 		}
 	}
 	return false
+}
+
+var (
+	validMaskFieldName = regexp.MustCompile(`^\w+$`)
+	maskMu             sync.RWMutex
+)
+
+// maskFieldNames holds the lowercase field names for substring matching.
+var maskFieldNames []string
+
+func configureMask(cfg Config) error {
+	names, err := maskNamesFor(cfg)
+	if err != nil {
+		return err
+	}
+	setMaskNames(names)
+	return nil
+}
+
+// maskNamesFor returns the lowercase field names to mask for cfg. The default
+// sensitive fields always apply, so an empty MaskFields still redacts PII.
+func maskNamesFor(cfg Config) ([]string, error) {
+	seen := make(map[string]struct{}, len(redact.DefaultSensitiveFields)+len(cfg.MaskFields))
+	var names []string
+	add := func(f string) {
+		lf := strings.ToLower(f)
+		if _, ok := seen[lf]; ok {
+			return
+		}
+		seen[lf] = struct{}{}
+		names = append(names, lf)
+	}
+	for _, f := range redact.DefaultSensitiveFields {
+		add(f)
+	}
+	for _, f := range cfg.MaskFields {
+		if !validMaskFieldName.MatchString(f) {
+			return nil, fmt.Errorf("invalid mask field name: %s", f)
+		}
+		add(f)
+	}
+	return names, nil
+}
+
+func setMaskNames(names []string) {
+	maskMu.Lock()
+	defer maskMu.Unlock()
+	maskFieldNames = names
 }

@@ -28,16 +28,32 @@ func TestEncodeSinkStdout(t *testing.T) {
 }
 
 func TestEncodeSinkDefaultStdout(t *testing.T) {
-	if err := SetupFromConfig(syncConfig(Config{Output: "unknown"})); err != nil {
+	// "" and the "stdout" alias both mean std.
+	for _, o := range []string{"", "stdout"} {
+		if err := SetupFromConfig(syncConfig(Config{Output: o})); err != nil {
+			t.Fatalf("Output %q: %v", o, err)
+		}
+		out := captureStdout(func() {
+			New().Info("default-out", nil, nil)
+		})
+		_ = Close()
+		if !strings.Contains(out, "default-out") {
+			t.Fatalf("Output %q should use stdout", o)
+		}
+	}
+}
+
+func TestSetupFromConfig_RejectsUnknownOutputAndKeepsRunningLogger(t *testing.T) {
+	if err := SetupFromConfig(syncConfig(Config{Output: OutputStd})); err != nil {
 		t.Fatal(err)
 	}
 	defer Close()
-
-	out := captureStdout(func() {
-		New().Info("default-out", nil, nil)
-	})
-	if !strings.Contains(out, "default-out") {
-		t.Fatal("default output should use stdout")
+	if err := SetupFromConfig(syncConfig(Config{Output: "fiel"})); err == nil {
+		t.Fatal("a typo in Output must be an error, not a silent stdout fallback")
+	}
+	out := captureStdout(func() { New().Info("still-logging", nil, nil) })
+	if !strings.Contains(out, "still-logging") {
+		t.Fatal("a rejected config must leave the running logger untouched")
 	}
 }
 

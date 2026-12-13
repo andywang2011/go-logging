@@ -35,6 +35,8 @@ go doc .                          # 查 API，优先于读实现
 
 ## 改库规则
 
+- 文件边界（详见 [../docs/GO_LIBS.md](../docs/GO_LIBS.md) “File boundaries”）：`config.go` 配置与 Output 校验；`core.go` 管线生命周期（`SetupFromConfig`/`Close`/`writeLog`）；`logging.go` Logger 与日志条目；`mask.go` 脱敏配置与规则；`caller.go` 调用方定位；`encode_sink.go`/`async.go` 写入。入参/出参类型不另建公共文件。
+
 - 公共 API 破坏性变更 → `CHANGELOG.md` + major；任何对外行为变更 → CHANGELOG + 提醒人打 tag，**不要**自己改应用侧 go.mod 或加 replace。
 - README 仅四段（Install/Quick start/Examples/License）；Quick start 与 `example_test.go` 的 `Example*` 保持逐字一致。
 - 测试：happy path + 边界 + `mock_test.go`/可注入 fake；`go test ./...` 绿了才算完。

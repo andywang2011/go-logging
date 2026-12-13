@@ -3,20 +3,8 @@ package logging
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"regexp"
-	"runtime"
 	"strconv"
-	"strings"
-	"sync"
 	"time"
-
-	"github.com/andywang2011/go-logging/redact"
-)
-
-var (
-	validMaskFieldName = regexp.MustCompile(`^\w+$`)
-	maskMu             sync.RWMutex
 )
 
 type level int8
@@ -34,12 +22,6 @@ const (
 )
 
 const timeFormat = "2006-01-02 15:04:05.000000"
-
-var (
-	// IsSetup is true after a successful SetupFromConfig call.
-	IsSetup        bool
-	maskFieldNames []string // lowercase field names for substring match
-)
 
 // Logger carries request-scoped dimensions written into each log line.
 type Logger struct {
@@ -79,6 +61,10 @@ type LogItem struct {
 	CreateTime string `json:"create_time"`
 	// ExecuteTime is elapsed milliseconds since AttrOption.StartTime when set.
 	ExecuteTime int64 `json:"execute_time"`
+
+	// masked is set once maskLogItem has replaced Request/Response with a
+	// redacted copy, so the sink does not mask a second time.
+	masked bool
 }
 
 // AttrOption overrides per-line logging behavior.
@@ -89,52 +75,6 @@ type AttrOption struct {
 	StartTime *time.Time `json:"start_time"`
 	// DisablePrintBody clears Response before encoding when true.
 	DisablePrintBody bool `json:"disable_print_body"`
-}
-
-// SetupFromConfig initializes the logging pipeline from cfg; call once at process startup.
-func SetupFromConfig(cfg Config) error {
-	coreMu.Lock()
-	defer coreMu.Unlock()
-	_ = closeCoreLocked()
-	if err := configureMask(cfg); err != nil {
-		return err
-	}
-	core, err := buildCore(cfg)
-	if err != nil {
-		return err
-	}
-	defaultCore = core
-	IsSetup = true
-	return nil
-}
-
-func configureMask(cfg Config) error {
-	maskMu.Lock()
-	defer maskMu.Unlock()
-	maskFieldNames = nil
-
-	// Always apply DefaultSensitiveFields so empty MaskFields still redacts PII.
-	seen := make(map[string]struct{}, len(redact.DefaultSensitiveFields)+len(cfg.MaskFields))
-	for _, f := range redact.DefaultSensitiveFields {
-		lf := strings.ToLower(f)
-		if _, ok := seen[lf]; ok {
-			continue
-		}
-		seen[lf] = struct{}{}
-		maskFieldNames = append(maskFieldNames, lf)
-	}
-	for _, f := range cfg.MaskFields {
-		if !validMaskFieldName.MatchString(f) {
-			return fmt.Errorf("invalid mask field name: %s", f)
-		}
-		lf := strings.ToLower(f)
-		if _, ok := seen[lf]; ok {
-			continue
-		}
-		seen[lf] = struct{}{}
-		maskFieldNames = append(maskFieldNames, lf)
-	}
-	return nil
 }
 
 // New returns a Logger with empty dimensions.
@@ -197,7 +137,21 @@ func convert(val any) any {
 	}
 }
 
+// safeConvert is convert that cannot panic: a log call must never take the
+// caller down, for example through String or Error on a nil pointer receiver.
+func safeConvert(val any) (out any) {
+	defer func() {
+		if r := recover(); r != nil {
+			out = fmt.Sprintf("[%T: panic while formatting: %v]", val, r)
+		}
+	}()
+	return convert(val)
+}
+
 func (l *Logger) stash(lev level, msg string, req, resp any, opts ...AttrOption) {
+	if !coreReady() {
+		return // not set up (or already closed): requests must succeed, lines are dropped
+	}
 	logs := &LogItem{
 		Level:      lev,
 		RequestID:  l.RequestID,
@@ -205,8 +159,8 @@ func (l *Logger) stash(lev level, msg string, req, resp any, opts ...AttrOption)
 		V2:         l.V2,
 		V3:         l.V3,
 		Message:    msg,
-		Request:    convert(req),
-		Response:   convert(resp),
+		Request:    safeConvert(req),
+		Response:   safeConvert(resp),
 		CreateTime: time.Now().UTC().Format(timeFormat),
 	}
 	if logs.V2 == "" {
@@ -269,44 +223,4 @@ func Error(reqID, v1, v2, v3, message string, request, response any, opts ...Att
 // Fatal writes a fatal-level log line without calling os.Exit.
 func Fatal(reqID, v1, v2, v3, message string, request, response any, opts ...AttrOption) {
 	NewLogger(reqID, v1, v2, v3).stash(FatalLevel, message, request, response, opts...)
-}
-
-// getFilterCallers returns caller file:line when v2 is unset (skips this package, /mod/, stdlib).
-func getFilterCallers() (file string, line int, ok bool) {
-	var pcs [16]uintptr
-	n := runtime.Callers(2, pcs[:])
-	if n == 0 {
-		return "", 0, false
-	}
-	frames := runtime.CallersFrames(pcs[:n])
-	const maxCallerScan = len(pcs)
-	for i := 0; i < maxCallerScan; i++ {
-		frame, more := frames.Next()
-		if !skipCallerFrame(frame) {
-			return frame.File, frame.Line, true
-		}
-		if !more {
-			break
-		}
-	}
-	return "", 0, false
-}
-
-// skipCallerFrame reports whether a stack frame should be skipped when resolving v2.
-func skipCallerFrame(frame runtime.Frame) bool {
-	if strings.Contains(frame.File, "/mod/") {
-		return true
-	}
-	if strings.Contains(frame.File, "go-logging"+string(os.PathSeparator)) {
-		return !strings.HasSuffix(frame.File, "_test.go")
-	}
-	fn := frame.Function
-	for _, prefix := range []string{
-		"runtime.", "internal/", "testing.", "reflect.",
-	} {
-		if strings.HasPrefix(fn, prefix) {
-			return true
-		}
-	}
-	return false
 }

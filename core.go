@@ -40,7 +40,22 @@ func closeCoreLocked() error {
 	return err
 }
 
+// coreReady reports whether a core is installed, so callers can skip building a
+// log line that would be dropped.
+func coreReady() bool {
+	coreMu.RLock()
+	defer coreMu.RUnlock()
+	return defaultCore != nil
+}
+
+// writeLog hands item to the core. It never panics: a failing Stringer,
+// MarshalJSON or sink is counted in FailedLogs instead of crashing the caller.
 func writeLog(item *LogItem) {
+	defer func() {
+		if r := recover(); r != nil {
+			FailedLogs.Add(1)
+		}
+	}()
 	coreMu.RLock()
 	c := defaultCore
 	coreMu.RUnlock()
@@ -64,3 +79,32 @@ func buildCore(cfg Config) (Core, error) {
 	}
 	return newAsyncCore(sink, size, !cfg.AsyncBlockWhenFull), nil
 }
+
+// SetupFromConfig initializes the logging pipeline from cfg; call once at process startup.
+// The new pipeline is built and validated first and only then replaces the old
+// one, so an invalid cfg leaves the running logger untouched.
+func SetupFromConfig(cfg Config) error {
+	out, err := normalizeOutput(cfg.Output)
+	if err != nil {
+		return err
+	}
+	cfg.Output = out
+	names, err := maskNamesFor(cfg)
+	if err != nil {
+		return err
+	}
+	core, err := buildCore(cfg)
+	if err != nil {
+		return err
+	}
+	coreMu.Lock()
+	defer coreMu.Unlock()
+	_ = closeCoreLocked()
+	setMaskNames(names)
+	defaultCore = core
+	IsSetup = true
+	return nil
+}
+
+// IsSetup is true after a successful SetupFromConfig call.
+var IsSetup bool

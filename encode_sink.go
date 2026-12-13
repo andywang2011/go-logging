@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"regexp"
+	"sync"
 
 	"gopkg.in/natefinch/lumberjack.v2"
 )
@@ -14,6 +16,7 @@ import (
 type encodeSink struct {
 	output   string
 	writer   io.Writer
+	mu       sync.Mutex // guards fmtColor and keeps colored lines from interleaving
 	fmtColor *int8
 	indent   bool
 }
@@ -33,10 +36,16 @@ func newEncodeSink(cfg Config) (*encodeSink, error) {
 		if !validTopic(topic) {
 			return nil, fmt.Errorf("logging: LogTopic %q must be a single directory name (letters, digits, . _ -)", topic)
 		}
+		dir := cfg.LogDir
+		if dir == "" {
+			dir = "log"
+		}
 		s.writer = &lumberjack.Logger{
-			Filename:   "log/" + topic + "/app.log",
+			Filename:   filepath.Join(dir, topic, "app.log"),
 			MaxSize:    cfg.FileMaxSize,
 			MaxBackups: cfg.FileBackupCount,
+			MaxAge:     cfg.FileMaxAgeDays,
+			Compress:   cfg.FileCompress,
 			LocalTime:  true,
 		}
 	case OutputFmt:
@@ -51,11 +60,13 @@ func newEncodeSink(cfg Config) (*encodeSink, error) {
 
 func (s *encodeSink) Write(item *LogItem) error {
 	maskLogItem(item)
-	b, err := encodeLogItem(item, s.indent)
+	b, err := encodeLogItemSafe(item, s.indent)
 	if err != nil {
 		return err
 	}
 	if s.output == OutputFmt && s.fmtColor != nil {
+		s.mu.Lock()
+		defer s.mu.Unlock()
 		*s.fmtColor = (*s.fmtColor + 3) & 7
 		_, err = fmt.Printf("\x1b[0;%dm%s\x1b[0m", *s.fmtColor+30, b)
 		return err
@@ -74,6 +85,26 @@ func (s *encodeSink) Close() error {
 		return c.Close()
 	}
 	return nil
+}
+
+const unserializableValue = "[unserializable value omitted]"
+
+// encodeLogItemSafe encodes item; when Request or Response cannot be encoded
+// (channel, func, NaN, ...) only that field is replaced by a placeholder, so the
+// rest of the line (message, ids, timing) is not lost.
+func encodeLogItemSafe(item *LogItem, indent bool) ([]byte, error) {
+	b, err := encodeLogItem(item, indent)
+	if err == nil {
+		return b, nil
+	}
+	cp := *item
+	if _, e := json.Marshal(cp.Request); e != nil {
+		cp.Request = unserializableValue
+	}
+	if _, e := json.Marshal(cp.Response); e != nil {
+		cp.Response = unserializableValue
+	}
+	return encodeLogItem(&cp, indent)
 }
 
 func encodeLogItem(item *LogItem, indent bool) ([]byte, error) {

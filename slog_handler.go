@@ -30,8 +30,12 @@ func newBridgeHandler(minLevel slog.Level) *bridgeHandler {
 
 // Enabled reports whether a record at the given level should be handled.
 func (h *bridgeHandler) Enabled(_ context.Context, level slog.Level) bool {
-	return level >= h.level
+	return level >= h.level && coreReady()
 }
+
+// slogRedactor is shared by every record: DefaultRedactor is read-only after
+// construction, and building one allocates four slices.
+var slogRedactor = redact.NewDefaultRedactor()
 
 // Handle converts the record into a LogItem and writes via the configured Core.
 func (h *bridgeHandler) Handle(ctx context.Context, r slog.Record) error {
@@ -75,8 +79,7 @@ func (h *bridgeHandler) Handle(ctx context.Context, r slog.Record) error {
 		}
 	}
 
-	redactor := redact.NewDefaultRedactor()
-	attrs = redactor.RedactMap(attrs)
+	attrs = slogRedactor.RedactMap(attrs)
 
 	ts := r.Time
 	if ts.IsZero() {

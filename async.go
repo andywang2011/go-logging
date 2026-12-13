@@ -1,7 +1,6 @@
 package logging
 
 import (
-	"encoding/json"
 	"sync"
 )
 
@@ -33,10 +32,12 @@ func newAsyncCore(next Core, queueSize int, dropFull bool) *asyncCore {
 }
 
 func (a *asyncCore) Write(item *LogItem) error {
-	task, err := cloneLogTask(item)
-	if err != nil {
-		return err
-	}
+	// Redact on the caller's goroutine: maskLogItem builds a fresh tree, so the
+	// worker never reads values the caller may still modify, and nothing is
+	// round-tripped through JSON (which turned int64 ids into float64 and dropped
+	// whole lines whose payload could not be encoded).
+	maskLogItem(item)
+	task := &logTask{item: item}
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	if a.closed {
@@ -76,22 +77,21 @@ func (a *asyncCore) Close() error {
 func (a *asyncCore) worker() {
 	defer a.wg.Done()
 	for task := range a.ch {
-		if err := a.next.Write(task.item); err != nil {
-			FailedLogs.Add(1)
-			continue
-		}
-		WrittenLogs.Add(1)
+		a.writeOne(task)
 	}
 }
 
-func cloneLogTask(item *LogItem) (*logTask, error) {
-	b, err := json.Marshal(item)
-	if err != nil {
-		return nil, err
+// writeOne recovers from a panicking sink: an unrecovered panic in this
+// goroutine would kill the whole process.
+func (a *asyncCore) writeOne(task *logTask) {
+	defer func() {
+		if r := recover(); r != nil {
+			FailedLogs.Add(1)
+		}
+	}()
+	if err := a.next.Write(task.item); err != nil {
+		FailedLogs.Add(1)
+		return
 	}
-	var cp LogItem
-	if err := json.Unmarshal(b, &cp); err != nil {
-		return nil, err
-	}
-	return &logTask{item: &cp}, nil
+	WrittenLogs.Add(1)
 }

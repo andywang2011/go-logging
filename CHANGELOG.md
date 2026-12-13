@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Async writes no longer round-trip the log item through JSON. That rewrote integers above 2^53 (snowflake ids) as float64 (`1234567890123456789` was logged as `1234567890123456800`) and dropped the whole line when `request`/`response` could not be encoded. Redaction now runs on the caller's goroutine and builds a fresh copy, so the worker never reads values the caller may still change.
+- A payload that cannot be encoded (channel, func, NaN) no longer drops the line: only that field is replaced by `[unserializable value omitted]`.
+- A log call can no longer panic or crash the process: a `String`/`Error` method on a nil pointer is reported as `[*T: panic while formatting: ...]`, a panicking `MarshalJSON` or sink is counted in `FailedLogs`, and the async worker recovers instead of killing the process.
+- `OutputFmt` (colored console) is safe for concurrent use; the color counter was a data race.
+- `redact.DefaultRedactor.RedactJSONBody` keeps numbers verbatim (same float64 rewrite) and rejects bodies with trailing data after the JSON value.
+- `SetupFromConfig` builds and validates the new pipeline before replacing the old one; an invalid config (bad `Output`, bad `MaskFields`, bad `LogTopic`) leaves the running logger working instead of closing it.
+
+### Security
+
+- More fields are redacted by default: `session_key`, `sessionkey` (WeChat mini program session key), `credential`, `api_v3`, `aes_key`, `signing_key`, `auth_code`, `bank_account`; and the headers `X-Csrf-Token`, `X-Xsrf-Token`, `X-Amz-Security-Token`.
+
+### Changed
+
+- **Behaviour change:** `Config.Output` is validated. `""`, `std` and `stdout` mean stdout, `file` and `fmt` are unchanged, and any other value (a typo such as `fiel`) now returns an error instead of silently logging to stdout.
+- `Logger` and the slog handler do no work (no caller lookup, no formatting) while no pipeline is installed; `slog.Handler.Enabled` reports false until `SetupFromConfig` succeeds.
+- The slog handler reuses one `redact.DefaultRedactor` instead of allocating one per record.
+
+### Added
+
+- `Config.LogDir` (default `log`), `Config.FileMaxAgeDays` and `Config.FileCompress` for file output. `FileBackupCount == 0` still keeps every backup, so set a retention limit in production.
+
+### Internal
+
+- Files regrouped by responsibility: mask configuration in `mask.go`, `SetupFromConfig`/`IsSetup` in `core.go`, caller lookup in `caller.go`, `extra.go` renamed `ctx_legacy.go`.
+
 ## [0.5.2] - 2026-12-13
 
 ### Added

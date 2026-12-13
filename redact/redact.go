@@ -3,6 +3,7 @@ package redact
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/url"
 	"strings"
@@ -25,6 +26,9 @@ var DefaultSensitiveHeaders = []string{
 	"X-Api-Key",
 	"X-Auth-Token",
 	"Proxy-Authorization",
+	"X-Csrf-Token",
+	"X-Xsrf-Token",
+	"X-Amz-Security-Token",
 }
 
 // DefaultSensitiveFields are matched case-insensitively as substrings of JSON keys.
@@ -52,6 +56,14 @@ var DefaultSensitiveFields = []string{
 	"recovery_code",
 	"api_key",
 	"apikey",
+	"session_key",
+	"sessionkey",
+	"credential",
+	"api_v3",
+	"aes_key",
+	"signing_key",
+	"auth_code",
+	"bank_account",
 }
 
 // DefaultSensitiveExactFields are matched case-insensitively against the whole
@@ -132,9 +144,16 @@ func (r *DefaultRedactor) RedactJSONBody(body string) string {
 	if len(trim) == 0 || (trim[0] != '{' && trim[0] != '[') {
 		return omitted
 	}
+	// UseNumber keeps numbers verbatim: decoding into float64 would rewrite ids
+	// above 2^53 (snowflake ids) in the logged copy.
+	dec := json.NewDecoder(strings.NewReader(body))
+	dec.UseNumber()
 	var v any
-	if err := json.Unmarshal([]byte(body), &v); err != nil {
+	if err := dec.Decode(&v); err != nil {
 		return omitted
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return omitted // trailing data after the JSON value
 	}
 	redacted := r.redactValue(v)
 	b, err := json.Marshal(redacted)
