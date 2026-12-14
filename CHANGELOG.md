@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.6.0] - 2026-12-14
+
 ### Changed (breaking)
 
 - `IsSetup` is now a function, `IsSetup()`. The old package variable was written under a lock and read without one (data race). Callers: `if !logging.IsSetup() {`. Tests that assigned `logging.IsSetup = true` should drop the assignment.
