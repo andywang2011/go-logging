@@ -33,13 +33,24 @@ func maskLogItem(item *LogItem) {
 	item.V3 = maskText(item.V3)
 }
 
-func maskValue(v any) any {
+// maxMaskDepth bounds the recursion of the masker: a self-referencing map or
+// slice would otherwise overflow the stack, which Go cannot recover from.
+const maxMaskDepth = 32
+
+const depthExceeded = "[max depth exceeded]"
+
+func maskValue(v any) any { return maskValueD(v, 0) }
+
+func maskValueD(v any, depth int) any {
 	if v == nil {
 		return nil
 	}
+	if depth > maxMaskDepth {
+		return depthExceeded
+	}
 	switch val := v.(type) {
 	case map[string]any:
-		return maskMapStringAny(val)
+		return maskMapStringAny(val, depth+1)
 	case map[string]string:
 		out := make(map[string]string, len(val))
 		for k, s := range val {
@@ -53,7 +64,7 @@ func maskValue(v any) any {
 	case []any:
 		out := make([]any, len(val))
 		for i, el := range val {
-			out[i] = maskValue(el)
+			out[i] = maskValueD(el, depth+1)
 		}
 		return out
 	case []string:
@@ -65,17 +76,17 @@ func maskValue(v any) any {
 		// Structs, pointers, arrays and custom marshalers are masked by the
 		// keys they will have in the encoded line (json tags).
 		if _, ok := v.(json.Marshaler); ok {
-			return maskEncoded(v)
+			return maskEncoded(v, depth+1)
 		}
 		switch rv.Kind() {
 		case reflect.Struct, reflect.Pointer, reflect.Array:
-			return maskEncoded(v)
+			return maskEncoded(v, depth+1)
 		}
 		if rv.Kind() == reflect.Map {
-			return maskReflectMap(rv)
+			return maskReflectMap(rv, depth+1)
 		}
 		if rv.Kind() == reflect.Slice && rv.Type().Elem().Kind() != reflect.Uint8 {
-			return maskReflectSlice(rv)
+			return maskReflectSlice(rv, depth+1)
 		}
 		return v
 	}
@@ -83,7 +94,7 @@ func maskValue(v any) any {
 
 // maskEncoded encodes v to JSON, decodes it into maps and slices (numbers kept
 // verbatim) and masks that tree. A value that cannot be encoded is dropped.
-func maskEncoded(v any) any {
+func maskEncoded(v any, depth int) any {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return "[unserializable value omitted]"
@@ -94,22 +105,22 @@ func maskEncoded(v any) any {
 	if err := dec.Decode(&out); err != nil {
 		return "[unserializable value omitted]"
 	}
-	return maskValue(out)
+	return maskValueD(out, depth)
 }
 
-func maskMapStringAny(m map[string]any) map[string]any {
+func maskMapStringAny(m map[string]any, depth int) map[string]any {
 	out := make(map[string]any, len(m))
 	for k, val := range m {
 		if fieldMatches(k) || exactFieldMatches(k, val) {
 			out[k] = maskScalar(val)
 		} else {
-			out[k] = maskValue(val)
+			out[k] = maskValueD(val, depth)
 		}
 	}
 	return out
 }
 
-func maskReflectMap(rv reflect.Value) map[string]any {
+func maskReflectMap(rv reflect.Value, depth int) map[string]any {
 	out := make(map[string]any)
 	for _, key := range rv.MapKeys() {
 		ks := key.String()
@@ -123,11 +134,11 @@ func maskReflectMap(rv reflect.Value) map[string]any {
 	return out
 }
 
-func maskReflectSlice(rv reflect.Value) []any {
+func maskReflectSlice(rv reflect.Value, depth int) []any {
 	n := rv.Len()
 	out := make([]any, n)
 	for i := 0; i < n; i++ {
-		out[i] = maskValue(rv.Index(i).Interface())
+		out[i] = maskValueD(rv.Index(i).Interface(), depth)
 	}
 	return out
 }
@@ -177,15 +188,6 @@ var (
 
 // maskFieldNames holds the lowercase field names for substring matching.
 var maskFieldNames []string
-
-func configureMask(cfg Config) error {
-	names, err := maskNamesFor(cfg)
-	if err != nil {
-		return err
-	}
-	setMaskNames(names)
-	return nil
-}
 
 // maskNamesFor returns the lowercase field names to mask for cfg. The default
 // sensitive fields always apply, so an empty MaskFields still redacts PII.

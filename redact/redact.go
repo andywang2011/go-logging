@@ -249,7 +249,15 @@ func (r *DefaultRedactor) RedactQuery(q url.Values) url.Values {
 	return out
 }
 
-func (r *DefaultRedactor) redactValue(v any) any {
+// maxRedactDepth bounds recursion so a self-referencing map cannot overflow the stack.
+const maxRedactDepth = 32
+
+func (r *DefaultRedactor) redactValue(v any) any { return r.redactValueD(v, 0) }
+
+func (r *DefaultRedactor) redactValueD(v any, depth int) any {
+	if depth > maxRedactDepth {
+		return "[max depth exceeded]"
+	}
 	switch val := v.(type) {
 	case map[string]any:
 		out := make(map[string]any, len(val))
@@ -257,14 +265,14 @@ func (r *DefaultRedactor) redactValue(v any) any {
 			if r.keySensitive(k, child) {
 				out[k] = Placeholder
 			} else {
-				out[k] = r.redactValue(child)
+				out[k] = r.redactValueD(child, depth+1)
 			}
 		}
 		return out
 	case []any:
 		out := make([]any, len(val))
 		for i, child := range val {
-			out[i] = r.redactValue(child)
+			out[i] = r.redactValueD(child, depth+1)
 		}
 		return out
 	default:

@@ -15,7 +15,7 @@ func TestClose_idempotent(t *testing.T) {
 	if err := Close(); err != nil {
 		t.Fatal(err)
 	}
-	if IsSetup {
+	if IsSetup() {
 		t.Fatal("IsSetup should be false after Close")
 	}
 }

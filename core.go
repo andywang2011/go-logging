@@ -1,6 +1,7 @@
 package logging
 
 import (
+	"context"
 	"sync"
 	"sync/atomic"
 )
@@ -22,22 +23,28 @@ var (
 	FailedLogs atomic.Uint64
 )
 
-// Close drains the async queue and shuts down workers; safe to call multiple times before exit.
-func Close() error {
-	coreMu.Lock()
-	defer coreMu.Unlock()
-	return closeCoreLocked()
-}
+// Close drains the async queue and shuts down workers; safe to call multiple
+// times before exit. It waits as long as the sink needs; use Shutdown to bound
+// the wait.
+func Close() error { return Shutdown(context.Background()) }
 
-func closeCoreLocked() error {
-	if defaultCore == nil {
-		IsSetup = false
+// Shutdown is Close with a deadline: it stops accepting lines, drains the queue
+// and closes the sink, returning ctx.Err() if that takes longer than ctx allows
+// (a stalled sink, for example a blocked pipe, then no longer hangs process exit;
+// the lines still queued are lost). It is idempotent.
+func Shutdown(ctx context.Context) error {
+	coreMu.Lock()
+	c := defaultCore
+	defaultCore = nil
+	isSetup.Store(false)
+	coreMu.Unlock()
+	if c == nil {
 		return nil
 	}
-	err := defaultCore.Close()
-	defaultCore = nil
-	IsSetup = false
-	return err
+	if cc, ok := c.(interface{ shutdown(context.Context) error }); ok {
+		return cc.shutdown(ctx)
+	}
+	return c.Close()
 }
 
 // coreReady reports whether a core is installed, so callers can skip building a
@@ -97,14 +104,20 @@ func SetupFromConfig(cfg Config) error {
 	if err != nil {
 		return err
 	}
-	coreMu.Lock()
-	defer coreMu.Unlock()
-	_ = closeCoreLocked()
 	setMaskNames(names)
+	coreMu.Lock()
+	old := defaultCore
 	defaultCore = core
-	IsSetup = true
+	isSetup.Store(true)
+	coreMu.Unlock()
+	if old != nil {
+		_ = old.Close() // drained outside the lock: a slow sink must not block log calls
+	}
 	return nil
 }
 
-// IsSetup is true after a successful SetupFromConfig call.
-var IsSetup bool
+var isSetup atomic.Bool
+
+// IsSetup reports whether SetupFromConfig succeeded and Close has not run since.
+// It is safe for concurrent use.
+func IsSetup() bool { return isSetup.Load() }

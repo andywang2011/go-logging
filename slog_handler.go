@@ -3,7 +3,6 @@ package logging
 import (
 	"context"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/andywang2011/go-logging/redact"
@@ -11,9 +10,11 @@ import (
 
 // bridgeHandler is a slog.Handler that converts records into LogItem and writes
 // through the existing SetupFromConfig pipeline (async queue / encodeSink).
+//
+// A handler is immutable after construction (WithAttrs/WithGroup return copies),
+// so it needs no lock.
 type bridgeHandler struct {
-	mu     sync.Mutex
-	level  slog.Level
+	level  slog.Leveler
 	attrs  []slog.Attr
 	groups []string
 }
@@ -24,13 +25,22 @@ func NewSlogHandler() slog.Handler {
 	return newBridgeHandler(slog.LevelInfo)
 }
 
-func newBridgeHandler(minLevel slog.Level) *bridgeHandler {
+// NewSlogHandlerLevel is NewSlogHandler with a minimum level, which may be a
+// *slog.LevelVar to change it at run time (for example to enable Debug).
+func NewSlogHandlerLevel(lvl slog.Leveler) slog.Handler {
+	if lvl == nil {
+		lvl = slog.LevelInfo
+	}
+	return newBridgeHandler(lvl)
+}
+
+func newBridgeHandler(minLevel slog.Leveler) *bridgeHandler {
 	return &bridgeHandler{level: minLevel}
 }
 
 // Enabled reports whether a record at the given level should be handled.
 func (h *bridgeHandler) Enabled(_ context.Context, level slog.Level) bool {
-	return level >= h.level && coreReady()
+	return level >= h.level.Level() && coreReady()
 }
 
 // slogRedactor is shared by every record: DefaultRedactor is read-only after
@@ -39,13 +49,9 @@ var slogRedactor = redact.NewDefaultRedactor()
 
 // Handle converts the record into a LogItem and writes via the configured Core.
 func (h *bridgeHandler) Handle(ctx context.Context, r slog.Record) error {
-	h.mu.Lock()
-	baseAttrs := append([]slog.Attr(nil), h.attrs...)
-	groups := append([]string(nil), h.groups...)
-	h.mu.Unlock()
-
-	attrs := make(map[string]any, len(baseAttrs)+r.NumAttrs()+3)
-	for _, a := range baseAttrs {
+	groups := h.groups
+	attrs := make(map[string]any, len(h.attrs)+r.NumAttrs()+3)
+	for _, a := range h.attrs {
 		appendAttr(attrs, groups, a)
 	}
 	r.Attrs(func(a slog.Attr) bool {
@@ -106,8 +112,6 @@ func (h *bridgeHandler) Handle(ctx context.Context, r slog.Record) error {
 
 // WithAttrs returns a handler that includes the given attributes on every record.
 func (h *bridgeHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	cp := &bridgeHandler{
 		level:  h.level,
 		attrs:  append(append([]slog.Attr(nil), h.attrs...), attrs...),
@@ -121,8 +125,6 @@ func (h *bridgeHandler) WithGroup(name string) slog.Handler {
 	if name == "" {
 		return h
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	return &bridgeHandler{
 		level:  h.level,
 		attrs:  append([]slog.Attr(nil), h.attrs...),
@@ -187,9 +189,7 @@ func slogValueToAny(v slog.Value) any {
 		anyVal := v.Any()
 		switch t := anyVal.(type) {
 		case error:
-			return t.Error()
-		case map[string]any:
-			return t
+			return safeConvert(t) // a typed-nil error must not panic the caller
 		default:
 			return t
 		}

@@ -1,6 +1,9 @@
 package logging
 
-import "fmt"
+import (
+	"fmt"
+	"io"
+)
 
 // Log level values written to the JSON level field.
 const (
@@ -37,6 +40,16 @@ type Config struct {
 	// LogTopic is the directory name under <LogDir>/<LogTopic>/app.log (file output only).
 	LogTopic string
 
+	// Writer, when set, receives the JSON lines instead of stdout (Output "std"
+	// or empty only). Use it to ship logs to a custom destination; the writer must
+	// be safe for use from the single async worker (or from many goroutines when
+	// AsyncSync is set) and is closed by Close when it implements io.Closer.
+	Writer io.Writer
+	// MaxLineBytes caps the encoded size of one log line; Request and Response of a
+	// larger line are replaced by a short notice and the Message is shortened.
+	// Zero means the default (1 MiB); negative disables the cap.
+	MaxLineBytes int
+
 	// AsyncSync forces synchronous writes when true (tests/debug); default is async queue.
 	AsyncSync bool
 	// AsyncQueueSize is the async queue capacity (default 4096).
@@ -54,6 +67,7 @@ const (
 	OutputStd = "std"
 
 	defaultAsyncQueueSize = 4096
+	defaultMaxLineBytes   = 1 << 20
 )
 
 // normalizeOutput maps the configured sink name to a canonical one and rejects

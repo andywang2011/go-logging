@@ -14,7 +14,7 @@ func TestSetupFromConfig(t *testing.T) {
 		t.Fatalf("SetupFromConfig err = %v", err)
 	}
 	t.Cleanup(func() { _ = Close() })
-	if !IsSetup {
+	if !IsSetup() {
 		t.Error("IsSetup should be true")
 	}
 }

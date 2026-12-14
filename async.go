@@ -1,6 +1,8 @@
 package logging
 
 import (
+	"context"
+	"fmt"
 	"sync"
 )
 
@@ -59,7 +61,12 @@ func (a *asyncCore) Write(item *LogItem) error {
 	return nil
 }
 
-func (a *asyncCore) Close() error {
+func (a *asyncCore) Close() error { return a.shutdown(context.Background()) }
+
+// shutdown stops intake, waits for the worker to drain the queue until ctx ends,
+// then closes the sink. On ctx expiry the sink is closed anyway so the file
+// handle is released; lines still queued are lost.
+func (a *asyncCore) shutdown(ctx context.Context) error {
 	a.once.Do(func() {
 		close(a.closeNotify) // release blocked senders first
 		a.mu.Lock()
@@ -67,11 +74,20 @@ func (a *asyncCore) Close() error {
 		close(a.ch) // no sender holds the read lock now
 		a.mu.Unlock()
 	})
-	a.wg.Wait()
-	if c, ok := a.next.(interface{ Close() error }); ok {
-		return c.Close()
+	drained := make(chan struct{})
+	go func() { a.wg.Wait(); close(drained) }()
+	var err error
+	select {
+	case <-drained:
+	case <-ctx.Done():
+		err = fmt.Errorf("logging.Shutdown: %w", ctx.Err())
 	}
-	return nil
+	if c, ok := a.next.(interface{ Close() error }); ok {
+		if cerr := c.Close(); err == nil {
+			err = cerr
+		}
+	}
+	return err
 }
 
 func (a *asyncCore) worker() {

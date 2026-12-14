@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"sync"
 
+	"github.com/andywang2011/go-logging/redact"
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
@@ -19,6 +20,7 @@ type encodeSink struct {
 	mu       sync.Mutex // guards fmtColor and keeps colored lines from interleaving
 	fmtColor *int8
 	indent   bool
+	maxLine  int
 }
 
 var topicPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
@@ -26,7 +28,14 @@ var topicPattern = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 func validTopic(t string) bool { return topicPattern.MatchString(t) && t != "." && t != ".." }
 
 func newEncodeSink(cfg Config) (*encodeSink, error) {
-	s := &encodeSink{output: cfg.Output}
+	s := &encodeSink{output: cfg.Output, maxLine: cfg.MaxLineBytes}
+	if s.maxLine == 0 {
+		s.maxLine = defaultMaxLineBytes
+	}
+	if cfg.Writer != nil && cfg.Output != OutputStd {
+		return nil, fmt.Errorf("logging: Writer can only be combined with Output %q", OutputStd)
+	}
+	s.writer = cfg.Writer
 	switch cfg.Output {
 	case OutputFile:
 		topic := cfg.LogTopic
@@ -63,6 +72,11 @@ func (s *encodeSink) Write(item *LogItem) error {
 	b, err := encodeLogItemSafe(item, s.indent)
 	if err != nil {
 		return err
+	}
+	if s.maxLine > 0 && len(b) > s.maxLine {
+		if b, err = encodeTruncated(item, s.indent, s.maxLine); err != nil {
+			return err
+		}
 	}
 	if s.output == OutputFmt && s.fmtColor != nil {
 		s.mu.Lock()
@@ -118,4 +132,16 @@ func encodeLogItem(item *LogItem, indent bool) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// encodeTruncated re-encodes an oversized item with its payloads replaced, so a
+// single huge request body cannot flood the log or exhaust the disk.
+func encodeTruncated(item *LogItem, indent bool, limit int) ([]byte, error) {
+	cp := *item
+	note := fmt.Sprintf("[omitted: log line exceeds %d bytes]", limit)
+	cp.Request, cp.Response = note, note
+	if len(cp.Message) > limit/4 {
+		cp.Message = redact.Compress([]byte(cp.Message), limit/4)
+	}
+	return encodeLogItem(&cp, indent)
 }

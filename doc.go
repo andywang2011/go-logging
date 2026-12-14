@@ -4,7 +4,9 @@
 //   - No viper, no log.Fatal inside the library.
 //   - ConfigDefault() supplies async queue defaults; Output must still be set for Setup.
 //   - Config is injected by the caller via SetupFromConfig (process-level; call once, then Close).
-//   - Call Close before process exit to drain the async queue.
+//   - Call Close (or Shutdown(ctx), which bounds the wait) before process exit to drain the async queue.
+//   - IsSetup() reports whether a pipeline is installed; it is safe for concurrent use.
+//   - Config.Writer sends the lines to a custom io.Writer; Config.MaxLineBytes caps one line (default 1 MiB).
 //
 // Features:
 //   - File rotation (lumberjack, with LogDir, FileMaxAgeDays and FileCompress), stdout, or colored fmt output.

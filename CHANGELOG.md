@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed (breaking)
+
+- `IsSetup` is now a function, `IsSetup()`. The old package variable was written under a lock and read without one (data race). Callers: `if !logging.IsSetup() {`. Tests that assigned `logging.IsSetup = true` should drop the assignment.
+
+### Added
+
+- `Shutdown(ctx)`: `Close` with a deadline; a stalled sink (blocked pipe) no longer hangs process exit. `Close()` is `Shutdown(context.Background())`; both are idempotent.
+- `Config.Writer` (custom destination for the JSON lines, Output "std") and `Config.MaxLineBytes` (default 1 MiB): an oversized line has its request/response replaced by a notice instead of flooding the log.
+- `NewSlogHandlerLevel(slog.Leveler)`: minimum level, for example a `*slog.LevelVar` to enable Debug at run time.
+
+### Security
+
+- The masker and `redact.DefaultRedactor` stop at 32 levels of nesting (`[max depth exceeded]`). A self-referencing map or slice in a log payload used to overflow the stack, which Go cannot recover from.
+- A typed-nil `error` slog attribute no longer panics the caller.
+
+### Fixed
+
+- Caller (`v2`) detection matched `go-logging/` and `/mod/` in file paths, so a project in such a directory lost its file:line; it now matches the import path and `/pkg/mod/`.
+- Replacing the pipeline no longer drains the old one while holding the lock that every log call takes.
+
 ### Fixed
 
 - Async writes no longer round-trip the log item through JSON. That rewrote integers above 2^53 (snowflake ids) as float64 (`1234567890123456789` was logged as `1234567890123456800`) and dropped the whole line when `request`/`response` could not be encoded. Redaction now runs on the caller's goroutine and builds a fresh copy, so the worker never reads values the caller may still change.
