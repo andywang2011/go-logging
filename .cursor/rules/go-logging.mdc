@@ -1,15 +1,15 @@
 ---
-description: go-logging 库修改约定（叶子日志库，影响面最大）
+description: Conventions for changing the go-logging library (leaf logging library, widest blast radius)
 globs:
   - "**/*"
 ---
 
 # go-logging
 
-事实源 [CLAUDE.md](../../CLAUDE.md)；通用规范 `docs/GO_LIBS.md`；Tier-1 摘要 `.cursor/rules/go-opensource-libs.mdc`。
+Source of truth: [CLAUDE.md](../../CLAUDE.md). General standard: `docs/GO_LIBS.md`. Tier-1 summary: `.cursor/rules/go-opensource-libs.mdc`.
 
-- 叶子库，禁 import 其他 go-*；被 go-httplib / go-app-kit / demo-* 依赖，改前先查调用方。
-- 约束：无 viper、不读环境变量、无 `log.Fatal`；`SetupFromConfig` 为唯一进程级例外（退出须 `Close` 排空）；脱敏默认开启。
-- API 入口：`SetupFromConfig` / `New` / `NewV` / `NewLogger` / `NewContext` / `NewDefaultRedactor`。
-- 变更流程：doc.go 同步约束 → example_test.go 更新 Example → CHANGELOG.md → 提醒人打 tag；不碰应用侧 go.mod、不加 replace。
-- 测试：`go test ./...`；覆盖异步队列满/关闭排空/掩码/滚动；导出标识符英文 godoc。
+- Leaf library: must not import any other go-*. go-httplib, go-app-kit and demo-* depend on it, so check the callers before changing anything.
+- Constraints: no viper, no environment reads, no `log.Fatal`. `SetupFromConfig` is the only process-level exception, and `Close` on exit must drain the queue. Redaction is on by default.
+- API entry points: `SetupFromConfig`, `New`, `NewV`, `NewLogger`, `NewContext`, `NewDefaultRedactor`.
+- Change procedure: keep the constraints in `doc.go` in step → update the Example in `example_test.go` → `CHANGELOG.md` → ask the maintainer to tag. Do not touch the application side's `go.mod` and do not add a `replace`.
+- Tests: `go test ./...`, covering a full async queue, draining on close, masking, and rotation. Every exported identifier carries English godoc.

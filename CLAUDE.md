@@ -1,47 +1,49 @@
-# go-logging AI 开发上下文
+# go-logging AI development context
 
-> 单一事实源（中文）。`AGENTS.md` 是指向本文件的符号链接。
-> 下列文件在上游 monorepo 里，不随本仓库发布：仓库总规则（monorepo 根 `AGENTS.md`）、建库/发布规范（`docs/GO_LIBS.md`）、职责索引（`GO_MODULES.md`）。
+> Single source of truth. `AGENTS.md` is a symlink to this file.
+> These files live in the upstream monorepo and are not published with this
+> repository: the repository-wide rules (monorepo root `AGENTS.md`), the library
+> authoring and release standard (`docs/GO_LIBS.md`), and the module index
+> (`GO_MODULES.md`).
 
-## 定位
+## Scope
 
-- 独立 module `github.com/andywang2011/go-logging`：结构化 JSON 业务日志库（`request_id` + v1–v3 维度）。
-- **叶子库**：禁 import 其他 go-*；被 go-httplib、go-app-kit 及全部 demo-* 依赖，改动影响面最大，改前先查调用方。
-- 已发布 v0.2.0；应用侧依赖发布版本，本地联调走根 go.work。
+- Standalone module `github.com/andywang2011/go-logging`: structured JSON business logging (`request_id` plus the v1–v3 dimensions).
+- **Leaf library**: must not import any other go-*. go-httplib, go-app-kit and every demo-* depend on it, so a change here has the widest blast radius — check the callers first.
+- `git tag` and the CHANGELOG are authoritative for versions. The application side depends on published versions; local cross-module work goes through the root `go.work`.
 
 ## Commands
 
 ```bash
-go build ./... && go test ./...   # 无 Makefile
-go doc .                          # 查 API，优先于读实现
+go build ./... && go test ./...   # no Makefile
+go doc .                          # read the API here rather than the implementation
 ```
 
-## API 概览（详见 doc.go / README）
+## API overview (see doc.go / README for detail)
 
-| 入口 | 说明 |
+| Entry point | Notes |
 |---|---|
-| `SetupFromConfig(cfg Config) error` | **进程级初始化**（文档化例外：允许进程级），退出必须 `Close` 排空异步队列 |
-| `New() / NewV(v1,v2,v3) / NewLogger(reqid,v1,v2,v3)` | 取 Logger；`Info/Warn/ErrorL` 等方法 |
-| `NewContext(reqid, v1, v2, v3)` | 注入 ctx（配合 `FromContext`） |
-| `NewDefaultRedactor()` | 敏感字段脱敏器（`***` 掩码；非 JSON body 默认省略） |
+| `SetupFromConfig(cfg Config) error` | **Process-level initialisation** — the one documented exception to the no-singleton rule. `Close` on exit is required to drain the async queue |
+| `New() / NewV(v1,v2,v3) / NewLogger(reqid,v1,v2,v3)` | Obtain a Logger; methods are `Info` / `Warn` / `ErrorL` and friends |
+| `NewContext(reqid, v1, v2, v3)` | Put a logger in a context (pairs with `FromContext`) |
+| `NewDefaultRedactor()` | Sensitive-field redactor (`***` mask; a non-JSON body is omitted by default) |
 
-能力：文件滚动（lumberjack）/ stdout / 彩色 fmt 三种 sink；异步写队列满则丢弃（可配阻塞）；额外脱敏字段通过 `Config.MaskFields` 注入（默认敏感字段见 `redact` 子包）。
+Capabilities: three sinks — rotating file (lumberjack), stdout, and coloured fmt. The async write queue drops when full (blocking is configurable). Extra fields to mask are injected through `Config.MaskFields`; the default sensitive fields live in the `redact` subpackage.
 
-## 设计约束（doc.go 为事实源，改动须同步）
+## Design constraints (doc.go is the source of truth; keep it in step)
 
-- 无 viper、不读环境变量、无 `log.Fatal`、无包级单例（`SetupFromConfig` 是唯一文档化例外）。
-- 纯标准库 + lumberjack；错误返回 `error`。
-- 脱敏默认开启：禁明文输出 PII/token/密码。
+- No viper, no environment reads, no `log.Fatal`, no package-level singletons (`SetupFromConfig` is the one documented exception).
+- Standard library plus lumberjack only; errors are returned as `error`.
+- Redaction is on by default: never emit PII, tokens or passwords in clear text.
 
-## 改库规则
+## Rules for changing this library
 
-- 文件边界（详见 `docs/GO_LIBS.md` “File boundaries”）：`config.go` 配置与 Output 校验；`core.go` 管线生命周期（`SetupFromConfig`/`Close`/`writeLog`）；`logging.go` Logger 与日志条目；`mask.go` 脱敏配置与规则；`caller.go` 调用方定位；`encode_sink.go`/`async.go` 写入。入参/出参类型不另建公共文件。
+- File boundaries (see `docs/GO_LIBS.md`, "File boundaries"): `config.go` holds configuration and Output validation; `core.go` the pipeline lifecycle (`SetupFromConfig` / `Close` / `writeLog`); `logging.go` the Logger and log entries; `mask.go` redaction config and rules; `caller.go` caller lookup; `encode_sink.go` and `async.go` the writing path. Request and response types do not get a shared file of their own.
+- A breaking change to the public API → `CHANGELOG.md` plus a major version. Any change in outward behaviour → CHANGELOG, then **ask the maintainer to tag**. Do **not** edit the application side's `go.mod` yourself, and do not add a `replace`.
+- The README has exactly four sections (Install / Quick start / Examples / License); the Quick start stays word for word identical to the `Example*` in `example_test.go`.
+- Tests: happy path plus edges, with `mock_test.go` or an injectable fake. The work is not done until `go test ./...` is green.
+- Never commit `coverage.out`, `.env` or credentials. Every exported identifier carries English godoc.
 
-- 公共 API 破坏性变更 → `CHANGELOG.md` + major；任何对外行为变更 → CHANGELOG + 提醒人打 tag，**不要**自己改应用侧 go.mod 或加 replace。
-- README 仅四段（Install/Quick start/Examples/License）；Quick start 与 `example_test.go` 的 `Example*` 保持逐字一致。
-- 测试：happy path + 边界 + `mock_test.go`/可注入 fake；`go test ./...` 绿了才算完。
-- 不提交 `coverage.out`/`.env`/凭证；导出标识符英文 godoc。
+## Document index
 
-## 文档索引
-
-[doc.go](doc.go)（设计约束）· [README.md](README.md) · [CHANGELOG.md](CHANGELOG.md) · example_test.go · `docs/GO_LIBS.md`
+[doc.go](doc.go) (design constraints) · [README.md](README.md) · [CHANGELOG.md](CHANGELOG.md) · example_test.go · `docs/GO_LIBS.md`

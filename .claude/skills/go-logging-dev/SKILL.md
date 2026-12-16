@@ -8,29 +8,30 @@ description: >-
   (that is go-app-kit / demo-* work).
 ---
 
-# go-logging 库开发
+# Working on the go-logging library
 
-事实以 [CLAUDE.md](../../../CLAUDE.md) 为单一事实源；通用规范见 `docs/GO_LIBS.md`。
+[CLAUDE.md](../../../CLAUDE.md) is the single source of truth; the general
+standard is `docs/GO_LIBS.md`.
 
 ## Hard rules
 
-- **叶子库**：禁 import 其他 go-*；纯标准库 + lumberjack。
-- 无 viper / 不读环境变量 / 无 `log.Fatal`；`SetupFromConfig` 是唯一进程级例外。
-- 脱敏默认开启，禁明文 PII/token/密码进输出。
-- 公共 API 破坏性变更 → CHANGELOG + major tag；改动后**提醒人打 tag**，不碰应用侧 go.mod、不加 replace。
-- 改前查调用方影响面（go-httplib、go-app-kit、全部 demo-* 依赖它）。
+- **Leaf library**: must not import any other go-*. Standard library plus lumberjack only.
+- No viper, no environment reads, no `log.Fatal`. `SetupFromConfig` is the only process-level exception.
+- Redaction is on by default; PII, tokens and passwords must never reach the output in clear text.
+- A breaking change to the public API → CHANGELOG plus a major tag. After any change, **ask the maintainer to tag**; do not touch the application side's `go.mod` and do not add a `replace`.
+- Check the blast radius before changing anything: go-httplib, go-app-kit and every demo-* depend on this library.
 
-## 流程
+## Procedure
 
-1. 读 [doc.go](../../../doc.go) 设计约束 + `go doc .` 现有 API，确认改动不破坏约束。
-2. 实现 + 单测（happy path + 边界 + 异步队列/关闭排空/脱敏用例；可注入 fake）。
-3. 同步文档：`doc.go`（约束变化）、`example_test.go`（新 Example）、README Quick start 与 Example 逐字一致、`CHANGELOG.md`。
-4. 验证：`go build ./... && go test ./...`；贴 error 不贴全日志。
-5. 告知人：行为变更需打 tag 发版，应用侧由人升级。
+1. Read the design constraints in [doc.go](../../../doc.go) and the existing API via `go doc .`; confirm the change does not break a constraint.
+2. Implement, with unit tests: happy path, edges, and cases for the async queue, draining on close, and masking. Use an injectable fake.
+3. Update the docs in step: `doc.go` when a constraint changes, `example_test.go` for a new Example, the README Quick start so it stays word for word identical to the Example, and `CHANGELOG.md`.
+4. Verify with `go build ./... && go test ./...`; quote the error, not the whole log.
+5. Tell the maintainer: a behaviour change needs a tagged release, and they upgrade the application side.
 
 ## Done checklist
 
-- [ ] 无新外部依赖、无环境变量读取、无 Fatal
-- [ ] `go test ./...` 通过；脱敏/异步行为有测试覆盖
-- [ ] doc.go / CHANGELOG / example 已同步
-- [ ] 已列出受影响上层库并提醒打 tag
+- [ ] No new external dependency, no environment reads, no Fatal
+- [ ] `go test ./...` passes; masking and async behaviour are covered by tests
+- [ ] doc.go, CHANGELOG and examples are in step
+- [ ] The affected downstream libraries are listed and a tag has been requested
