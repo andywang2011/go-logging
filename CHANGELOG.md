@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+
+- Agent-context files (`CLAUDE.md` / `AGENTS.md`, `.claude/skills/*/SKILL.md`, `.cursor/rules/*.mdc`) no longer link to monorepo files that are not published with this repository; those references are now plain text. The `.cursor/rules` glob matches this repository's own files instead of a path that only exists in the monorepo.
+- Removed a second `[Unreleased]` heading that sat above `0.4.0`.
+
 ## [0.6.0] - 2026-12-14
 
 ### Changed (breaking)
@@ -83,8 +88,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `go` directive raised to 1.27.5; `review_p2_test.go` renamed `sink_hardening_test.go`.
-
-## [Unreleased]
 
 ## [0.4.0] - 2026-12-11
 

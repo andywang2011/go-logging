@@ -1,7 +1,7 @@
 # go-logging AI 开发上下文
 
 > 单一事实源（中文）。`AGENTS.md` 是指向本文件的符号链接。
-> monorepo 规则见 [../AGENTS.md](../AGENTS.md)；建库/发布规范全文见 [../docs/GO_LIBS.md](../docs/GO_LIBS.md)；职责索引见 [../GO_MODULES.md](../GO_MODULES.md)。
+> 下列文件在上游 monorepo 里，不随本仓库发布：仓库总规则（monorepo 根 `AGENTS.md`）、建库/发布规范（`docs/GO_LIBS.md`）、职责索引（`GO_MODULES.md`）。
 
 ## 定位
 
@@ -35,7 +35,7 @@ go doc .                          # 查 API，优先于读实现
 
 ## 改库规则
 
-- 文件边界（详见 [../docs/GO_LIBS.md](../docs/GO_LIBS.md) “File boundaries”）：`config.go` 配置与 Output 校验；`core.go` 管线生命周期（`SetupFromConfig`/`Close`/`writeLog`）；`logging.go` Logger 与日志条目；`mask.go` 脱敏配置与规则；`caller.go` 调用方定位；`encode_sink.go`/`async.go` 写入。入参/出参类型不另建公共文件。
+- 文件边界（详见 `docs/GO_LIBS.md` “File boundaries”）：`config.go` 配置与 Output 校验；`core.go` 管线生命周期（`SetupFromConfig`/`Close`/`writeLog`）；`logging.go` Logger 与日志条目；`mask.go` 脱敏配置与规则；`caller.go` 调用方定位；`encode_sink.go`/`async.go` 写入。入参/出参类型不另建公共文件。
 
 - 公共 API 破坏性变更 → `CHANGELOG.md` + major；任何对外行为变更 → CHANGELOG + 提醒人打 tag，**不要**自己改应用侧 go.mod 或加 replace。
 - README 仅四段（Install/Quick start/Examples/License）；Quick start 与 `example_test.go` 的 `Example*` 保持逐字一致。
@@ -44,4 +44,4 @@ go doc .                          # 查 API，优先于读实现
 
 ## 文档索引
 
-[doc.go](doc.go)（设计约束）· [README.md](README.md) · [CHANGELOG.md](CHANGELOG.md) · example_test.go · [../docs/GO_LIBS.md](../docs/GO_LIBS.md)
+[doc.go](doc.go)（设计约束）· [README.md](README.md) · [CHANGELOG.md](CHANGELOG.md) · example_test.go · `docs/GO_LIBS.md`
