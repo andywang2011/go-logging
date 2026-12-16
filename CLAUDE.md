@@ -1,10 +1,10 @@
 # go-logging AI development context
 
 > Single source of truth. `AGENTS.md` is a symlink to this file.
-> These files live in the upstream monorepo and are not published with this
-> repository: the repository-wide rules (monorepo root `AGENTS.md`), the library
-> authoring and release standard (`docs/GO_LIBS.md`), and the module index
-> (`GO_MODULES.md`).
+> This repository is self-contained: every rule that binds a change to it is in
+> this file, in [CONTRIBUTING.md](CONTRIBUTING.md) and in [doc.go](doc.go). The
+> monorepo this library is developed in holds a wider authoring standard and a
+> module index, but neither is published here and nothing here depends on them.
 
 ## Scope
 
@@ -38,7 +38,7 @@ Capabilities: three sinks — rotating file (lumberjack), stdout, and coloured f
 
 ## Rules for changing this library
 
-- File boundaries (see `docs/GO_LIBS.md`, "File boundaries"): `config.go` holds configuration and Output validation; `core.go` the pipeline lifecycle (`SetupFromConfig` / `Close` / `writeLog`); `logging.go` the Logger and log entries; `mask.go` redaction config and rules; `caller.go` caller lookup; `encode_sink.go` and `async.go` the writing path. Request and response types do not get a shared file of their own.
+- File boundaries (one file, one job): `config.go` holds configuration and Output validation; `core.go` the pipeline lifecycle (`SetupFromConfig` / `Close` / `writeLog`); `logging.go` the Logger and log entries; `mask.go` redaction config and rules; `caller.go` caller lookup; `encode_sink.go` and `async.go` the writing path. Request and response types do not get a shared file of their own.
 - A breaking change to the public API → `CHANGELOG.md` plus a major version. Any change in outward behaviour → CHANGELOG, then **ask the maintainer to tag**. Do **not** edit the application side's `go.mod` yourself, and do not add a `replace`.
 - The README has exactly four sections (Install / Quick start / Examples / License). The Quick start shows how an application actually calls the library and must contain no test scaffolding (no `httptest`, no fake server, no recorder); `example_test.go` carries the compiled proof, and the two no longer have to match word for word. Every exported identifier carries English godoc.go`.
 - Tests: happy path plus edges, with `mock_test.go` or an injectable fake. The work is not done until `go test ./...` is green.
@@ -46,4 +46,4 @@ Capabilities: three sinks — rotating file (lumberjack), stdout, and coloured f
 
 ## Document index
 
-[doc.go](doc.go) (design constraints) · [README.md](README.md) · [CHANGELOG.md](CHANGELOG.md) · example_test.go · `docs/GO_LIBS.md`
+[doc.go](doc.go) (design constraints) · [README.md](README.md) · [CHANGELOG.md](CHANGELOG.md) · example_test.go · [CONTRIBUTING.md](CONTRIBUTING.md)
