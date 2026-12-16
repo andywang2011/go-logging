@@ -10,7 +10,7 @@
 
 - Standalone module `github.com/andywang2011/go-logging`: structured JSON business logging (`request_id` plus the v1–v3 dimensions).
 - **Leaf library**: must not import any other go-*. go-httplib, go-app-kit and every demo-* depend on it, so a change here has the widest blast radius — check the callers first.
-- `git tag` and the CHANGELOG are authoritative for versions. The application side depends on published versions; local cross-module work goes through the root `go.work`.
+- `git tag` and the CHANGELOG are authoritative for versions. Consumers depend on published versions; cross-module development against an unreleased change happens in the upstream monorepo's workspace, so it never needs a `replace` here.
 
 ## Commands
 
