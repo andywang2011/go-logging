@@ -40,7 +40,7 @@ Capabilities: three sinks — rotating file (lumberjack), stdout, and coloured f
 
 - File boundaries (see `docs/GO_LIBS.md`, "File boundaries"): `config.go` holds configuration and Output validation; `core.go` the pipeline lifecycle (`SetupFromConfig` / `Close` / `writeLog`); `logging.go` the Logger and log entries; `mask.go` redaction config and rules; `caller.go` caller lookup; `encode_sink.go` and `async.go` the writing path. Request and response types do not get a shared file of their own.
 - A breaking change to the public API → `CHANGELOG.md` plus a major version. Any change in outward behaviour → CHANGELOG, then **ask the maintainer to tag**. Do **not** edit the application side's `go.mod` yourself, and do not add a `replace`.
-- The README has exactly four sections (Install / Quick start / Examples / License); the Quick start stays word for word identical to the `Example*` in `example_test.go`.
+- The README has exactly four sections (Install / Quick start / Examples / License). The Quick start shows how an application actually calls the library and must contain no test scaffolding (no `httptest`, no fake server, no recorder); `example_test.go` carries the compiled proof, and the two no longer have to match word for word. Every exported identifier carries English godoc.go`.
 - Tests: happy path plus edges, with `mock_test.go` or an injectable fake. The work is not done until `go test ./...` is green.
 - Never commit `coverage.out`, `.env` or credentials. Every exported identifier carries English godoc.
 

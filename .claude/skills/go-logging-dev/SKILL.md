@@ -25,7 +25,7 @@ standard is `docs/GO_LIBS.md`.
 
 1. Read the design constraints in [doc.go](../../../doc.go) and the existing API via `go doc .`; confirm the change does not break a constraint.
 2. Implement, with unit tests: happy path, edges, and cases for the async queue, draining on close, and masking. Use an injectable fake.
-3. Update the docs in step: `doc.go` when a constraint changes, `example_test.go` for a new Example, the README Quick start so it stays word for word identical to the Example, and `CHANGELOG.md`.
+3. Update the docs in step: `doc.go` when a constraint changes, `example_test.go` for a new Example, the README Quick start when the way the library is called changes, and `CHANGELOG.md`.
 4. Verify with `go build ./... && go test ./...`; quote the error, not the whole log.
 5. Tell the maintainer: a behaviour change needs a tagged release, and they upgrade the application side.
 
